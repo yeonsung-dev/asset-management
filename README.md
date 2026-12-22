@@ -1,0 +1,211 @@
+# PC 자산관리 웹앱
+
+회사 IT 자산(PC·노트북·모니터 등 하드웨어, 소프트웨어 라이선스)의 등록, 지급·회수 이력, 라이선스 배정을 관리하는 사내 웹앱입니다.
+
+## 왜 만들었나
+
+헬프데스크에서 일하면서 가장 자주 막혔던 질문은 **"이 노트북, 지금 누가 쓰고 있고 전에는 누가 썼지?"** 였습니다.
+
+- 자산 현황이 엑셀 파일 여러 개에 흩어져 있고, 지급·회수를 할 때마다 사람이 직접 고쳐야 해서 실제와 자주 어긋났습니다.
+- 퇴사자 장비 회수나 수리 입고 이력을 찾으려면 메일과 메신저를 거슬러 올라가야 했습니다.
+- 시리얼 번호나 자산번호가 중복으로 적혀도 막아 주는 장치가 없었습니다.
+
+이 프로젝트의 핵심 가치는 **"지금 누가 무엇을 쓰고 있고, 과거엔 누가 썼는가"를 언제든 추적하는 것**입니다. 그래서 다음 원칙으로 설계했습니다.
+
+- 지급·회수는 덮어쓰지 않고 **이력 테이블(assignment)에 한 줄씩 쌓는다.**
+- 폐기·퇴사는 삭제하지 않고 **상태 변경**으로 처리해서 과거 이력이 끊기지 않게 한다.
+- 자산번호·시리얼 중복은 서비스 검사와 **DB UNIQUE 제약**으로 이중으로 막는다.
+
+## 기술 스택
+
+| 구분 | 사용 기술 | 버전 |
+| --- | --- | --- |
+| 언어 | Java | 25 |
+| 프레임워크 | Spring Boot (Web MVC, Data JPA, Validation) | 4.1.1 |
+| 빌드 | Gradle (Groovy DSL) | 9.7.1 |
+| DB | MySQL (Docker Compose로 실행) | 8.4 |
+| 기타 | Lombok | Spring Boot 관리 버전 |
+| 개발 도구 | IntelliJ, DBeaver, Apple Silicon Mac | - |
+
+추가 예정: Spring Security(3단계), Apache POI(4단계)
+
+## 실행 방법
+
+### 1. `.env` 작성
+
+프로젝트 최상위에 `.env` 파일을 만들고 DB 계정 정보를 적습니다. 이 파일은 `.gitignore`에 들어 있어서 커밋되지 않습니다.
+
+```properties
+MYSQL_ROOT_PASSWORD=루트_비밀번호
+MYSQL_USER=asset_user
+MYSQL_PASSWORD=앱_계정_비밀번호
+```
+
+- `docker-compose.yml`은 이 값으로 MySQL 계정을 만들고, `application.yml`은 `spring.config.import`로 같은 파일을 읽어 DB에 접속합니다.
+- 그래서 비밀번호가 코드나 설정 파일에 직접 적히지 않습니다.
+
+### 2. DB 실행
+
+```bash
+docker compose up -d     # MySQL 8.4 컨테이너(asset-mysql) 실행, DB asset_db 생성
+docker compose ps        # STATUS가 Up인지 확인
+```
+
+데이터는 `mysql-data` 볼륨에 저장되므로 `docker compose down` 후 다시 올려도 유지됩니다.
+
+### 3. 앱 실행
+
+```bash
+./gradlew bootRun        # 또는 IntelliJ에서 AssetManagementApplication 실행
+```
+
+- 개발 환경은 `ddl-auto: update`라서 첫 실행 때 테이블이 자동으로 생성됩니다.
+- 앱은 `http://localhost:8080`에서 뜹니다. `http/asset.http`로 API를 직접 호출해 볼 수 있습니다.
+
+### 4. 테스트
+
+```bash
+./gradlew test
+```
+
+## ERD
+
+전체 설계 기준입니다. 현재(1단계 완료) DB에는 `asset` 테이블만 있고, 나머지는 단계별로 추가됩니다.
+
+```mermaid
+erDiagram
+    DEPARTMENT ||--o{ EMPLOYEE : "소속"
+    EMPLOYEE ||--o| USER_ACCOUNT : "로그인 계정"
+    ASSET ||--o{ ASSIGNMENT : "지급 이력"
+    EMPLOYEE ||--o{ ASSIGNMENT : "사용 이력"
+    USER_ACCOUNT ||--o{ ASSIGNMENT : "지급 처리자"
+    SOFTWARE_LICENSE ||--o{ LICENSE_ALLOCATION : "좌석 배정"
+    ASSET |o--o{ LICENSE_ALLOCATION : "PER_DEVICE"
+    EMPLOYEE |o--o{ LICENSE_ALLOCATION : "PER_USER"
+
+    ASSET {
+        bigint id PK
+        varchar asset_tag UK "NOT NULL"
+        varchar serial_no UK "NULL 허용"
+        varchar category "DESKTOP·LAPTOP·MONITOR·PERIPHERAL·ETC"
+        varchar manufacturer
+        varchar model_name
+        date purchase_date
+        decimal purchase_price "DECIMAL(12,0)"
+        date warranty_end_date
+        varchar status "IN_STOCK·IN_USE·REPAIR·DISPOSED·LOST"
+        varchar location
+        varchar memo
+        datetime created_at
+        datetime updated_at
+    }
+    DEPARTMENT {
+        bigint id PK
+        varchar code UK
+        varchar name
+    }
+    EMPLOYEE {
+        bigint id PK
+        varchar emp_no UK
+        varchar name
+        varchar email UK
+        bigint department_id FK "NOT NULL"
+        varchar status "ACTIVE·RESIGNED"
+    }
+    USER_ACCOUNT {
+        bigint id PK
+        varchar login_id UK
+        varchar password_hash "BCrypt"
+        varchar role "ADMIN·USER"
+        bigint employee_id FK "UK, NULL 허용"
+        boolean enabled
+    }
+    ASSIGNMENT {
+        bigint id PK
+        bigint asset_id FK
+        bigint employee_id FK
+        datetime assigned_at
+        datetime returned_at "NULL = 사용 중"
+        bigint assigned_by FK
+        varchar note
+    }
+    SOFTWARE_LICENSE {
+        bigint id PK
+        varchar name
+        varchar vendor
+        varchar license_type "PER_USER·PER_DEVICE"
+        int total_seats "> 0"
+        date purchase_date
+        date expires_at "NULL = 영구"
+        decimal cost
+        varchar license_key "응답에서 마스킹"
+    }
+    LICENSE_ALLOCATION {
+        bigint id PK
+        bigint license_id FK
+        bigint asset_id FK "둘 중 하나만"
+        bigint employee_id FK "둘 중 하나만"
+        datetime allocated_at
+        datetime revoked_at "NULL = 사용 중"
+    }
+```
+
+## API 요약
+
+모든 경로는 `/api/v1` 아래에 있습니다.
+
+### 구현 완료 (1단계)
+
+| 메서드 · 경로 | 설명 | 주요 응답 |
+| --- | --- | --- |
+| GET /assets | 목록. 필터 `status`, `category`, `keyword`(자산번호·모델명·시리얼), 페이징 | 200 |
+| GET /assets/{id} | 상세 | 200, 없으면 404 |
+| POST /assets | 등록 | 201 + `Location`, 검증 실패 400, 자산번호·시리얼 중복 409 |
+| PUT /assets/{id} | 수정(status 제외) | 200, 400, 404, 409 |
+| PATCH /assets/{id}/status | REPAIR·DISPOSED·LOST·IN_STOCK으로 변경 | 200, IN_USE 직접 변경은 400 |
+| DELETE /assets/{id} | IN_STOCK 자산만 삭제 | 204, 아니면 409 |
+
+목록 요청은 `?page=0&size=20&sort=createdAt,desc` 형식이고, 응답에는 `content`, `page`, `size`, `totalElements`, `totalPages`가 들어갑니다.
+
+에러 응답은 모두 같은 형식입니다.
+
+```json
+{ "code": "DUPLICATE_ASSET_TAG", "message": "이미 등록된 자산번호입니다.", "errors": [] }
+```
+
+### 예정
+
+| 단계 | API |
+| --- | --- |
+| 2 | 부서 `/departments`, 직원 `/employees`(퇴사 `PATCH /employees/{id}/resign`), 지급 `POST /assets/{id}/assignments`, 회수 `PATCH /assignments/{id}/return`, 이력 조회 |
+| 3 | 로그인 `POST /auth/login`·`/auth/logout`, `GET /auth/me`, `GET /me/assets` |
+| 4 | 엑셀 양식 `GET /assets/import/template`, 업로드 `POST /assets/import`, 내보내기 `GET /assets/export` |
+| 5 | 라이선스 `/licenses`, 만료 임박 `GET /licenses/expiring`, 좌석 배정·회수, `GET /me/licenses` |
+
+## 진행 로드맵
+
+| 단계 | 범위 | 상태 |
+| --- | --- | --- |
+| 1 | 자산 CRUD, 목록 검색·페이징, 공통 에러 처리 | ✅ 완료 |
+| 2 | 부서·직원, 지급·회수 이력, 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 | ⏳ 다음 |
+| 3 | Spring Security 세션 로그인, ADMIN·USER 권한, 초기 관리자 계정 | 예정 |
+| 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | 예정 |
+| 5 | 소프트웨어 라이선스, 좌석 배정, 만료 임박 조회 | 예정 |
+| 6 | 운영: 서버 배포, 운영 프로필(`ddl-auto: validate`), DB 자동 백업·복구 테스트, 로그 확인, 계정 관리 절차 | 예정 |
+| 화면 | 관리자용 최소 CRUD 화면 | 예정 |
+
+단계별 상세 기록은 `docs/progress/`에 있습니다.
+
+## 트러블슈팅
+
+### 시리얼 번호가 중복됐는데 "이미 등록된 자산번호입니다"라고 응답함 (`17ca33f`)
+
+- **문제**: DB 제약 위반이 나면 원인과 관계없이 항상 `DUPLICATE_ASSET_TAG`(자산번호 중복)로 응답했다. 시리얼이 중복돼도 자산번호 중복 메시지가 나갔다.
+- **원인**: `GlobalExceptionHandler`가 `DataIntegrityViolationException`을 받으면 어떤 제약이 위반됐는지 구분하지 않고 응답 코드를 `DUPLICATE_ASSET_TAG`로 고정해 두었다.
+- **해결**: 일반 코드 `DATA_INTEGRITY_VIOLATION`(409)으로 응답하고, 실제 원인은 `log.warn("DB 제약 위반: ...")`으로 콘솔에 남기도록 바꿨다. 이 예외는 동시 요청이 서비스 중복 체크를 통과했을 때만 생기는 최후 방어선이고 2단계부터는 FK 위반도 들어오기 때문에, 응답에서 원인을 단정하지 않았다. DB 내부 정보(인덱스 이름)가 응답에 노출되지 않는 효과도 있다.
+
+### IN_USE로 직접 상태 변경 시 409가 나감 (`2d7fe72`)
+
+- **문제**: `PATCH /assets/{id}/status`로 IN_USE를 보내면 409(Conflict)로 응답했다.
+- **원인**: 409는 "현재 데이터 상태 때문에 처리할 수 없음"을 뜻한다. 그런데 IN_USE는 지급 API로만 설정되는 상태라서, 자산이 지금 어떤 상태든 이 요청은 항상 잘못된 요청이다. 응답 코드의 의미와 실제 상황이 맞지 않았다.
+- **해결**: `ASSET_STATUS_CHANGE_NOT_ALLOWED`의 상태 코드를 400(Bad Request)으로 바꾸고, 서비스 테스트와 `http/asset.http`의 기대 결과도 400으로 맞췄다.
