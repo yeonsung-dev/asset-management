@@ -8,6 +8,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
@@ -30,6 +31,10 @@ public class AuthService {
         } catch (BadCredentialsException | AccountStatusException e) {
             log.warn("로그인 실패: loginId={}, 이유={}", request.loginId(), e.getClass().getSimpleName());
             throw new BusinessException(ErrorCode.LOGIN_FAILED);
+        } catch (InternalAuthenticationServiceException e) {
+            // DB 장애처럼 확인 자체를 못 한 경우. 그대로 두면 401로 나가 로그인 문제로 오해하므로 500으로 알린다.
+            // e를 통째로 담으면 Spring Security가 원인 목록에서 인증 예외를 찾아 다시 401로 바꾼다. 실제 원인만 담는다.
+            throw new IllegalStateException("로그인 확인 중 서버 오류", e.getCause());
         }
     }
 }

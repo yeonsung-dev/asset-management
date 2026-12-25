@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -30,6 +31,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -138,6 +140,17 @@ class SecurityConfigTest {
         mockMvc.perform(delete("/api/v1/assets/1").session(login("admin")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
+    }
+
+    @Test
+    @DisplayName("DB 장애로 계정을 확인하지 못하면 401이 아니라 서버 오류로 처리")
+    void login_databaseDown() {
+        given(userAccountRepository.findByLoginId("admin")).willThrow(new DataAccessResourceFailureException("db down"));
+
+        // 보안 필터가 401 응답으로 바꾸지 않고 예외가 그대로 나와야 서버가 500으로 응답한다.
+        assertThatThrownBy(() -> mockMvc.perform(withCsrf(post(LOGIN)).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"loginId\":\"admin\",\"password\":\"password1!\"}")))
+                .hasRootCauseInstanceOf(DataAccessResourceFailureException.class);
     }
 
     @Test
