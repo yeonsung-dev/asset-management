@@ -4,6 +4,7 @@ import com.yeonseong.assetmanagement.employee.domain.EmployeeStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -24,6 +25,25 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody().code()).isEqualTo("DATA_INTEGRITY_VIOLATION");
+    }
+
+    @Test
+    @DisplayName("동시 수정 충돌은 409 CONCURRENT_MODIFICATION")
+    void handleOptimisticLock() {
+        ResponseEntity<ErrorResponse> response =
+                handler.handleOptimisticLock(new OptimisticLockingFailureException("version 불일치"));
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat(response.getBody().code()).isEqualTo("CONCURRENT_MODIFICATION");
+    }
+
+    @Test
+    @DisplayName("예외에 담긴 메시지가 응답에 그대로 나감")
+    void handleBusiness_customMessage() {
+        ResponseEntity<ErrorResponse> response = handler.handleBusiness(
+                new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION, "상세 메시지"));
+
+        assertThat(response.getBody().message()).isEqualTo("상세 메시지");
     }
 
     @Test

@@ -22,6 +22,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.PageRequest;
 
 import java.time.LocalDateTime;
@@ -32,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -103,6 +105,16 @@ class AssignmentServiceTest {
     void assign_activeHistoryExists() {
         givenAssetAndEmployee();
         given(assignmentRepository.existsByAssetIdAndReturnedAtIsNull(1L)).willReturn(true);
+
+        assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.ASSET_ALREADY_ASSIGNED);
+        verify(assignmentRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("동시 지급으로 version이 어긋나면 ASSET_ALREADY_ASSIGNED 예외, 이력은 저장하지 않음")
+    void assign_concurrentConflict() {
+        givenAssetAndEmployee();
+        willThrow(new OptimisticLockingFailureException("version 불일치")).given(assetRepository).flush();
 
         assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.ASSET_ALREADY_ASSIGNED);
         verify(assignmentRepository, never()).save(any());

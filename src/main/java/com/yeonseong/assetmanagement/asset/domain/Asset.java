@@ -20,6 +20,12 @@ public class Asset extends BaseTimeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    // 낙관적 락: UPDATE할 때 읽었던 version과 같은지 확인하고 1 올린다.
+    // 그 사이 다른 요청이 먼저 바꿨으면 UPDATE가 0건이 되어 예외가 난다.
+    @Version
+    @Column(nullable = false)
+    private Long version;
+
     @Column(nullable = false, unique = true, length = 30)
     private String assetTag;
 

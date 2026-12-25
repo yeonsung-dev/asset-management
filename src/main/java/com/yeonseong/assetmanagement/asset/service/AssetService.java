@@ -85,6 +85,7 @@ public class AssetService {
             throw new BusinessException(ErrorCode.ASSET_STATUS_CHANGE_NOT_ALLOWED);
         }
         Asset asset = findById(id);
+        validateTransition(asset.getStatus(), request.status());
         asset.changeStatus(request.status());
         return AssetResponse.from(asset);
     }
@@ -92,11 +93,22 @@ public class AssetService {
     @Transactional
     public void delete(Long id) {
         Asset asset = findById(id);
-        // 2단계 세 번째 덩이에서 이력(assignment) 존재 여부 검사를 추가한다
-        if (asset.getStatus() != AssetStatus.IN_STOCK) {
+        // 회수가 끝난 이력도 "과거에 누가 썼는가"의 기록이므로 한 건이라도 있으면 삭제하지 않는다.
+        if (asset.getStatus() != AssetStatus.IN_STOCK || assignmentRepository.existsByAssetId(id)) {
             throw new BusinessException(ErrorCode.ASSET_HAS_HISTORY);
         }
         assetRepository.delete(asset);
+    }
+
+    private void validateTransition(AssetStatus current, AssetStatus target) {
+        if (current.canChangeDirectlyTo(target)) {
+            return;
+        }
+        String message = current + " 상태에서 " + target + " 상태로 변경할 수 없습니다.";
+        if (current == AssetStatus.IN_USE) {
+            message += " 먼저 회수하세요.";
+        }
+        throw new BusinessException(ErrorCode.INVALID_STATUS_TRANSITION, message);
     }
 
     private Asset findById(Long id) {

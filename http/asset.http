@@ -139,7 +139,7 @@ Content-Type: application/json
 }
 
 ### 18. DISPOSED 처리 (폐기) → 200
-PATCH http://localhost:8080/api/v1/assets/2/status
+PATCH http://localhost:8080/api/v1/assets/1/status
 Content-Type: application/json
 
 {
@@ -148,7 +148,7 @@ Content-Type: application/json
 
 ### ── 삭제 (DELETE) ────────────────────────────────────────────────
 
-### 19. IN_STOCK 자산 삭제 → 204
+### 19. 이력 없는 IN_STOCK 자산 삭제 → 204
 DELETE http://localhost:8080/api/v1/assets/2
 
 ### 20. IN_STOCK이 아닌 자산 삭제 시도 → 409 ASSET_HAS_HISTORY

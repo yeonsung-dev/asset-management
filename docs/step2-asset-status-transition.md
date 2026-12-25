@@ -70,7 +70,7 @@
 
 | 코드 | 상태 | 메시지 |
 | --- | --- | --- |
-| `INVALID_STATUS_TRANSITION` | 409 | 현재 상태와 목표 상태를 함께 표시. 예: "IN_USE 상태에서 REPAIR로 변경할 수 없습니다. 먼저 회수하세요." |
+| `INVALID_STATUS_TRANSITION` | 409 | 현재 상태와 목표 상태를 함께 표시. 예: "IN_USE 상태에서 REPAIR 상태로 변경할 수 없습니다. 먼저 회수하세요." |
 | `ASSET_NOT_AVAILABLE` | 409 | "재고(IN_STOCK) 상태인 자산만 지급할 수 있습니다." |
 | `ASSIGNMENT_ALREADY_RETURNED` | 409 | "이미 회수된 지급 건입니다." |
 | `EMPLOYEE_RESIGNED` | 409 | "퇴사한 직원에게는 지급할 수 없습니다." |
@@ -81,6 +81,12 @@
 | --- | --- | --- |
 | `ASSIGNMENT_NOT_FOUND` | 404 | 없는 지급 건 회수 |
 | `EMPLOYEE_HAS_ACTIVE_ASSETS` | 409 | 사용 중 자산이 있는 직원의 퇴사 처리 |
+
+### 2단계-3 구현 중 추가한 ErrorCode (2026-12-25)
+
+| 코드 | 상태 | 언제 |
+| --- | --- | --- |
+| `CONCURRENT_MODIFICATION` | 409 | 지급 외의 동시 요청(수정·상태 변경·회수)에서 `@Version` 충돌 |
 
 ## 5. 관련 결정
 

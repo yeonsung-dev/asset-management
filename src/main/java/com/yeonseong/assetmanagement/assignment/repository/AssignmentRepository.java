@@ -11,6 +11,8 @@ import java.util.Optional;
 // ReturnedAtIsNull = 사용 중인 지급 건
 public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
 
+    boolean existsByAssetId(Long assetId);
+
     boolean existsByAssetIdAndReturnedAtIsNull(Long assetId);
 
     boolean existsByEmployeeIdAndReturnedAtIsNull(Long employeeId);

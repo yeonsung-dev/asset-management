@@ -142,6 +142,56 @@ class AssetServiceTest {
     }
 
     @Test
+    @DisplayName("허용된 상태 변경 성공 - IN_STOCK에서 REPAIR")
+    void changeStatus_success() {
+        given(assetRepository.findById(1L)).willReturn(Optional.of(createRequest("HW-001", null).toEntity()));
+
+        AssetResponse response = assetService.changeStatus(1L, new AssetStatusChangeRequest(AssetStatus.REPAIR));
+
+        assertThat(response.status()).isEqualTo(AssetStatus.REPAIR);
+    }
+
+    @Test
+    @DisplayName("사용 중인 자산의 상태를 직접 변경하면 INVALID_STATUS_TRANSITION 예외, 회수 안내 포함")
+    void changeStatus_inUseMustBeReturnedFirst() {
+        Asset asset = createRequest("HW-001", null).toEntity();
+        asset.changeStatus(AssetStatus.IN_USE);
+        given(assetRepository.findById(1L)).willReturn(Optional.of(asset));
+
+        assertThatThrownBy(() -> assetService.changeStatus(1L, new AssetStatusChangeRequest(AssetStatus.REPAIR)))
+                .isInstanceOf(BusinessException.class)
+                .hasMessageContaining("IN_USE").hasMessageContaining("REPAIR").hasMessageContaining("먼저 회수")
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
+        assertThat(asset.getStatus()).isEqualTo(AssetStatus.IN_USE);
+    }
+
+    @Test
+    @DisplayName("이력이 없는 IN_STOCK 자산은 삭제 성공")
+    void delete_success() {
+        Asset asset = createRequest("HW-001", null).toEntity();
+        given(assetRepository.findById(1L)).willReturn(Optional.of(asset));
+        given(assignmentRepository.existsByAssetId(1L)).willReturn(false);
+
+        assetService.delete(1L);
+
+        verify(assetRepository).delete(asset);
+    }
+
+    @Test
+    @DisplayName("회수가 끝난 이력만 있어도 삭제 시 ASSET_HAS_HISTORY 예외")
+    void delete_hasHistory() {
+        given(assetRepository.findById(1L)).willReturn(Optional.of(createRequest("HW-001", null).toEntity()));
+        given(assignmentRepository.existsByAssetId(1L)).willReturn(true);
+
+        assertThatThrownBy(() -> assetService.delete(1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.ASSET_HAS_HISTORY);
+        verify(assetRepository, never()).delete(any(Asset.class));
+    }
+
+    @Test
     @DisplayName("IN_STOCK이 아닌 자산 삭제 시 ASSET_HAS_HISTORY 예외")
     void delete_notInStock() {
         Asset asset = createRequest("HW-001", null).toEntity();

@@ -96,6 +96,7 @@ erDiagram
         varchar status "IN_STOCK·IN_USE·REPAIR·DISPOSED·LOST"
         varchar location
         varchar memo
+        bigint version "낙관적 락"
         datetime created_at
         datetime updated_at
     }
@@ -154,7 +155,7 @@ erDiagram
 
 모든 경로는 `/api/v1` 아래에 있습니다.
 
-### 구현 완료 (1단계, 2단계 일부)
+### 구현 완료 (1·2단계)
 
 | 메서드 · 경로 | 설명 | 주요 응답 |
 | --- | --- | --- |
@@ -162,8 +163,8 @@ erDiagram
 | GET /assets/{id} | 상세. 사용 중이면 `currentUser` 포함 | 200, 없으면 404 |
 | POST /assets | 등록 | 201 + `Location`, 검증 실패 400, 자산번호·시리얼 중복 409 |
 | PUT /assets/{id} | 수정(status 제외) | 200, 400, 404, 409 |
-| PATCH /assets/{id}/status | REPAIR·DISPOSED·LOST·IN_STOCK으로 변경 | 200, IN_USE 직접 변경은 400 |
-| DELETE /assets/{id} | IN_STOCK 자산만 삭제 | 204, 아니면 409 |
+| PATCH /assets/{id}/status | REPAIR·DISPOSED·LOST·IN_STOCK으로 변경 | 200, IN_USE 직접 변경은 400, [전이 규칙](docs/step2-asset-status-transition.md) 위반 409 |
+| DELETE /assets/{id} | 이력 없는 IN_STOCK 자산만 삭제 | 204, 아니면 409 |
 | GET·POST /departments, PUT·DELETE /departments/{id} | 부서 관리 | 코드 중복 409, 소속 직원 있으면 삭제 409 |
 | GET·POST /employees, GET·PUT /employees/{id} | 직원 관리. 필터 `departmentId`, `status`, `keyword` | 사번·이메일 중복 409 |
 | PATCH /employees/{id}/resign | 퇴사 처리 | 200, 사용 중 자산 있으면 409 |
@@ -183,7 +184,6 @@ erDiagram
 
 | 단계 | API |
 | --- | --- |
-| 2 | 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 적용 (새 API 없음) |
 | 3 | 로그인 `POST /auth/login`·`/auth/logout`, `GET /auth/me`, `GET /me/assets` |
 | 4 | 엑셀 양식 `GET /assets/import/template`, 업로드 `POST /assets/import`, 내보내기 `GET /assets/export` |
 | 5 | 라이선스 `/licenses`, 만료 임박 `GET /licenses/expiring`, 좌석 배정·회수, `GET /me/licenses` |
@@ -193,8 +193,8 @@ erDiagram
 | 단계 | 범위 | 상태 |
 | --- | --- | --- |
 | 1 | 자산 CRUD, 목록 검색·페이징, 공통 에러 처리 | ✅ 완료 |
-| 2 | 부서·직원, 지급·회수 이력, 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 | 🔧 진행 중 (부서·직원, 지급·회수 완료) |
-| 3 | Spring Security 세션 로그인, ADMIN·USER 권한, 초기 관리자 계정 | 예정 |
+| 2 | 부서·직원, 지급·회수 이력, 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 | ✅ 완료 |
+| 3 | Spring Security 세션 로그인, ADMIN·USER 권한, 초기 관리자 계정 | ⏳ 다음 |
 | 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | 예정 |
 | 5 | 소프트웨어 라이선스, 좌석 배정, 만료 임박 조회 | 예정 |
 | 6 | 운영: 서버 배포, 운영 프로필(`ddl-auto: validate`), DB 자동 백업·복구 테스트, 로그 확인, 계정 관리 절차 | 예정 |
@@ -215,3 +215,9 @@ erDiagram
 - **문제**: `PATCH /assets/{id}/status`로 IN_USE를 보내면 409(Conflict)로 응답했다.
 - **원인**: 409는 "현재 데이터 상태 때문에 처리할 수 없음"을 뜻한다. 그런데 IN_USE는 지급 API로만 설정되는 상태라서, 자산이 지금 어떤 상태든 이 요청은 항상 잘못된 요청이다. 응답 코드의 의미와 실제 상황이 맞지 않았다.
 - **해결**: `ASSET_STATUS_CHANGE_NOT_ALLOWED`의 상태 코드를 400(Bad Request)으로 바꾸고, 서비스 테스트와 `http/asset.http`의 기대 결과도 400으로 맞췄다.
+
+### 같은 자산을 동시에 지급하면 한쪽이 500 오류를 받음
+
+- **문제**: 같은 자산에 지급 요청 2개를 동시에 보내면 한쪽은 201, 다른 쪽은 409가 아니라 500으로 응답했다(임시 DB에서 40회 중 40회 재현).
+- **원인**: 두 요청이 이력을 INSERT할 때 FK 검사가 자산 행에 공유 잠금을 걸고, 이어서 둘 다 그 행을 UPDATE하려다 서로를 기다리는 데드락이 났다. 또 `version` 검사가 없어서, 타이밍에 따라서는 이중 지급도 가능한 구조였다.
+- **해결**: asset에 `@Version`을 추가하고, 자산 UPDATE를 이력 INSERT보다 먼저 보내도록 순서를 바꿨다. 늦은 쪽은 version이 달라 UPDATE가 0건이 되고 409 `ASSET_ALREADY_ASSIGNED`를 받는다. 같은 시험에서 40회 모두 201 하나, 409 하나였고 데드락은 0건이었다.

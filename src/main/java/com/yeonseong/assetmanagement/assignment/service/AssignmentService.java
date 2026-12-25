@@ -13,6 +13,7 @@ import com.yeonseong.assetmanagement.global.dto.PageResponse;
 import com.yeonseong.assetmanagement.global.error.BusinessException;
 import com.yeonseong.assetmanagement.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -30,7 +31,6 @@ public class AssignmentService {
     private final EmployeeRepository employeeRepository;
 
     // 이력 저장과 자산 상태 변경은 한 트랜잭션이다. 하나라도 실패하면 둘 다 취소된다.
-    // 동시 지급은 2단계 세 번째 덩이에서 asset의 @Version으로 막는다.
     @Transactional
     public AssignmentResponse assign(Long assetId, AssignmentCreateRequest request) {
         Asset asset = assetRepository.findById(assetId)
@@ -50,14 +50,26 @@ public class AssignmentService {
             throw new BusinessException(ErrorCode.EMPLOYEE_RESIGNED);
         }
 
+        markInUse(asset);
         Assignment assignment = assignmentRepository.save(Assignment.builder()
                 .asset(asset)
                 .employee(employee)
                 .assignedAt(LocalDateTime.now())
                 .note(request.normalizedNote())
                 .build());
-        asset.changeStatus(AssetStatus.IN_USE);
         return AssignmentResponse.from(assignment);
+    }
+
+    // 동시에 들어온 지급이 둘 다 검사를 통과해도, 먼저 UPDATE한 쪽만 성공한다(asset의 @Version).
+    // 이력 INSERT보다 먼저 flush(UPDATE를 즉시 DB로 전송)한다. INSERT가 먼저면 FK 검사가 자산 행에
+    // 공유 잠금을 걸어, 두 요청이 서로의 잠금을 기다리는 데드락이 날 수 있다.
+    private void markInUse(Asset asset) {
+        asset.changeStatus(AssetStatus.IN_USE);
+        try {
+            assetRepository.flush();
+        } catch (OptimisticLockingFailureException e) {
+            throw new BusinessException(ErrorCode.ASSET_ALREADY_ASSIGNED);
+        }
     }
 
     @Transactional
