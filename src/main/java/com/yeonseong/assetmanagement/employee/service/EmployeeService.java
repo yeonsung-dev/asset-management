@@ -1,5 +1,6 @@
 package com.yeonseong.assetmanagement.employee.service;
 
+import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
 import com.yeonseong.assetmanagement.department.domain.Department;
 import com.yeonseong.assetmanagement.department.repository.DepartmentRepository;
 import com.yeonseong.assetmanagement.employee.domain.Employee;
@@ -27,6 +28,7 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
+    private final AssignmentRepository assignmentRepository;
 
     @Transactional
     public EmployeeResponse create(EmployeeRequest request) {
@@ -85,7 +87,10 @@ public class EmployeeService {
         if (employee.isResigned()) {
             throw new BusinessException(ErrorCode.EMPLOYEE_ALREADY_RESIGNED);
         }
-        // 2단계 두 번째 덩이(지급·회수)에서 사용 중인 자산 검사를 추가한다.
+        // 퇴사 처리 후엔 장비를 돌려받기 어려우므로 회수를 먼저 하게 한다.
+        if (assignmentRepository.existsByEmployeeIdAndReturnedAtIsNull(id)) {
+            throw new BusinessException(ErrorCode.EMPLOYEE_HAS_ACTIVE_ASSETS);
+        }
         // 5단계(라이선스)에서 사용 중인 라이선스 검사를 추가한다.
         employee.resign();
         return EmployeeResponse.from(employee);

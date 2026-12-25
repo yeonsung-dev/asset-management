@@ -1,5 +1,6 @@
 package com.yeonseong.assetmanagement.employee.service;
 
+import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
 import com.yeonseong.assetmanagement.department.domain.Department;
 import com.yeonseong.assetmanagement.department.repository.DepartmentRepository;
 import com.yeonseong.assetmanagement.employee.domain.Employee;
@@ -36,6 +37,9 @@ class EmployeeServiceTest {
 
     @Mock
     private DepartmentRepository departmentRepository;
+
+    @Mock
+    private AssignmentRepository assignmentRepository;
 
     private final Department department = Department.builder().code("IT01").name("IT운영팀").build();
 
@@ -120,6 +124,20 @@ class EmployeeServiceTest {
 
         assertThat(response.status()).isEqualTo(EmployeeStatus.RESIGNED);
         verify(employeeRepository, never()).delete(any(Employee.class));
+    }
+
+    @Test
+    @DisplayName("사용 중인 자산이 있으면 퇴사 처리 시 EMPLOYEE_HAS_ACTIVE_ASSETS 예외")
+    void resign_hasActiveAssets() {
+        Employee employee = employee();
+        given(employeeRepository.findById(1L)).willReturn(Optional.of(employee));
+        given(assignmentRepository.existsByEmployeeIdAndReturnedAtIsNull(1L)).willReturn(true);
+
+        assertThatThrownBy(() -> employeeService.resign(1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.EMPLOYEE_HAS_ACTIVE_ASSETS);
+        assertThat(employee.isResigned()).isFalse();
     }
 
     @Test

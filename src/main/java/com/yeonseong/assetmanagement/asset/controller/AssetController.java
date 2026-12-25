@@ -31,7 +31,7 @@ public class AssetController {
     }
 
     @GetMapping("/{id}")
-    public AssetResponse get(@PathVariable Long id) {
+    public AssetDetailResponse get(@PathVariable Long id) {
         return assetService.get(id);
     }
 

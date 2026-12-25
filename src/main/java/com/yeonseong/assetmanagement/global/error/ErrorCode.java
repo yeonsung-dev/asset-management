@@ -26,7 +26,14 @@ public enum ErrorCode {
     EMPLOYEE_NOT_FOUND(HttpStatus.NOT_FOUND, "직원을 찾을 수 없습니다."),
     DUPLICATE_EMP_NO(HttpStatus.CONFLICT, "이미 등록된 사번입니다."),
     DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 등록된 이메일입니다."),
-    EMPLOYEE_ALREADY_RESIGNED(HttpStatus.CONFLICT, "이미 퇴사 처리된 직원입니다.");
+    EMPLOYEE_ALREADY_RESIGNED(HttpStatus.CONFLICT, "이미 퇴사 처리된 직원입니다."),
+    EMPLOYEE_HAS_ACTIVE_ASSETS(HttpStatus.CONFLICT, "사용 중인 자산이 있는 직원은 퇴사 처리할 수 없습니다. 먼저 회수하세요."),
+
+    ASSIGNMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "지급 이력을 찾을 수 없습니다."),
+    ASSET_ALREADY_ASSIGNED(HttpStatus.CONFLICT, "이미 사용 중인 자산입니다."),
+    ASSET_NOT_AVAILABLE(HttpStatus.CONFLICT, "재고(IN_STOCK) 상태인 자산만 지급할 수 있습니다."),
+    ASSIGNMENT_ALREADY_RETURNED(HttpStatus.CONFLICT, "이미 회수된 지급 건입니다."),
+    EMPLOYEE_RESIGNED(HttpStatus.CONFLICT, "퇴사한 직원에게는 지급할 수 없습니다.");
 
     private final HttpStatus status;
     private final String message;

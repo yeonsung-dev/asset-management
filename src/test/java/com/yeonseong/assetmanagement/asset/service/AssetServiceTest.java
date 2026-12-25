@@ -5,6 +5,10 @@ import com.yeonseong.assetmanagement.asset.domain.AssetCategory;
 import com.yeonseong.assetmanagement.asset.domain.AssetStatus;
 import com.yeonseong.assetmanagement.asset.dto.*;
 import com.yeonseong.assetmanagement.asset.repository.AssetRepository;
+import com.yeonseong.assetmanagement.assignment.domain.Assignment;
+import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
+import com.yeonseong.assetmanagement.department.domain.Department;
+import com.yeonseong.assetmanagement.employee.domain.Employee;
 import com.yeonseong.assetmanagement.global.error.BusinessException;
 import com.yeonseong.assetmanagement.global.error.ErrorCode;
 import org.junit.jupiter.api.DisplayName;
@@ -17,6 +21,7 @@ import org.springframework.http.HttpStatus;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -34,6 +39,9 @@ class AssetServiceTest {
 
     @Mock
     private AssetRepository assetRepository;
+
+    @Mock
+    private AssignmentRepository assignmentRepository;
 
     private AssetCreateRequest createRequest(String assetTag, String serialNo) {
         return new AssetCreateRequest(
@@ -91,6 +99,33 @@ class AssetServiceTest {
                 .isInstanceOf(BusinessException.class)
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.ASSET_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("사용 중인 자산 상세 조회 시 현재 사용자 포함")
+    void get_withCurrentUser() {
+        Asset asset = createRequest("HW-001", null).toEntity();
+        Employee employee = Employee.builder().empNo("E2026001").name("홍길동").email("hong@example.com")
+                .department(Department.builder().code("IT01").name("IT운영팀").build()).build();
+        given(assetRepository.findById(1L)).willReturn(Optional.of(asset));
+        given(assignmentRepository.findFirstByAssetIdAndReturnedAtIsNullOrderByAssignedAtDesc(1L))
+                .willReturn(Optional.of(Assignment.builder()
+                        .asset(asset).employee(employee).assignedAt(LocalDateTime.now()).build()));
+
+        AssetDetailResponse response = assetService.get(1L);
+
+        assertThat(response.currentUser().empNo()).isEqualTo("E2026001");
+        assertThat(response.currentUser().departmentName()).isEqualTo("IT운영팀");
+    }
+
+    @Test
+    @DisplayName("사용 중이 아닌 자산 상세 조회 시 currentUser는 null")
+    void get_withoutCurrentUser() {
+        given(assetRepository.findById(1L)).willReturn(Optional.of(createRequest("HW-001", null).toEntity()));
+        given(assignmentRepository.findFirstByAssetIdAndReturnedAtIsNullOrderByAssignedAtDesc(1L))
+                .willReturn(Optional.empty());
+
+        assertThat(assetService.get(1L).currentUser()).isNull();
     }
 
     @Test

@@ -1,0 +1,157 @@
+### 지급·회수 API 확인용 요청
+### department.http 1번(IT01 부서 등록)을 먼저 보낸다. 부서 id는 1로 가정한다.
+### 0번 준비 요청이 만든 id를 변수에 담아 뒤 요청에서 쓴다. 0번부터 순서대로 보낸다.
+### 처음부터 다시 하려면 0번의 자산번호·사번·이메일을 새 값으로 바꾼다(중복이면 409).
+
+### ── 준비 ───────────────────────────────────────────────────────
+
+### 0-1. 지급할 자산 등록 → 201
+POST http://localhost:8080/api/v1/assets
+Content-Type: application/json
+
+{
+  "assetTag": "HW-ASSIGN-01",
+  "category": "LAPTOP",
+  "modelName": "gram 16"
+}
+
+> {% if (response.status === 201) client.global.set("assetId", response.body.id); %}
+
+### 0-2. 수리 중 자산으로 쓸 두 번째 자산 등록 → 201
+POST http://localhost:8080/api/v1/assets
+Content-Type: application/json
+
+{
+  "assetTag": "HW-ASSIGN-02",
+  "category": "MONITOR",
+  "modelName": "27UP850"
+}
+
+> {% if (response.status === 201) client.global.set("repairAssetId", response.body.id); %}
+
+### 0-3. 자산을 받을 직원 등록 → 201
+POST http://localhost:8080/api/v1/employees
+Content-Type: application/json
+
+{
+  "empNo": "E2026101",
+  "name": "박지급",
+  "email": "park@example.com",
+  "departmentId": 1
+}
+
+> {% if (response.status === 201) client.global.set("employeeId", response.body.id); %}
+
+### ── 지급 (POST) ────────────────────────────────────────────────
+
+### 1. 지급 성공 → 201 + Location, returnedAt은 null
+POST http://localhost:8080/api/v1/assets/{{assetId}}/assignments
+Content-Type: application/json
+
+{
+  "employeeId": {{employeeId}},
+  "note": "신규 입사"
+}
+
+> {% if (response.status === 201) client.global.set("assignmentId", response.body.id); %}
+
+### 2. 자산 상세 → 200, status IN_USE, currentUser에 박지급
+GET http://localhost:8080/api/v1/assets/{{assetId}}
+
+### 3. 사용 중인 자산을 또 지급 → 409 ASSET_ALREADY_ASSIGNED
+POST http://localhost:8080/api/v1/assets/{{assetId}}/assignments
+Content-Type: application/json
+
+{
+  "employeeId": {{employeeId}}
+}
+
+### 4. 직원 누락 → 400 INVALID_INPUT + errors 배열
+POST http://localhost:8080/api/v1/assets/{{assetId}}/assignments
+Content-Type: application/json
+
+{
+  "note": "직원 없음"
+}
+
+### 5. 없는 자산 → 404 ASSET_NOT_FOUND
+POST http://localhost:8080/api/v1/assets/999999/assignments
+Content-Type: application/json
+
+{
+  "employeeId": {{employeeId}}
+}
+
+### 6. 없는 직원 → 404 EMPLOYEE_NOT_FOUND
+POST http://localhost:8080/api/v1/assets/{{repairAssetId}}/assignments
+Content-Type: application/json
+
+{
+  "employeeId": 999999
+}
+
+### 7-1. 두 번째 자산을 수리 중으로 변경 → 200
+PATCH http://localhost:8080/api/v1/assets/{{repairAssetId}}/status
+Content-Type: application/json
+
+{
+  "status": "REPAIR"
+}
+
+### 7-2. 수리 중인 자산 지급 → 409 ASSET_NOT_AVAILABLE
+POST http://localhost:8080/api/v1/assets/{{repairAssetId}}/assignments
+Content-Type: application/json
+
+{
+  "employeeId": {{employeeId}}
+}
+
+### ── 이력 조회 (GET) ────────────────────────────────────────────
+
+### 8. 자산의 전체 이력 → 200 (누가 썼는가)
+GET http://localhost:8080/api/v1/assets/{{assetId}}/assignments
+
+### 9. 직원이 지금 쓰는 자산만 → 200 (무엇을 쓰는가)
+GET http://localhost:8080/api/v1/employees/{{employeeId}}/assignments?active=true
+
+### 10. 없는 자산의 이력 → 404 ASSET_NOT_FOUND
+GET http://localhost:8080/api/v1/assets/999999/assignments
+
+### 11. active 값 오류 → 400 INVALID_INPUT
+GET http://localhost:8080/api/v1/employees/{{employeeId}}/assignments?active=abc
+
+### ── 퇴사 제한과 회수 (PATCH) ───────────────────────────────────
+
+### 12. 사용 중 자산이 있는 직원 퇴사 → 409 EMPLOYEE_HAS_ACTIVE_ASSETS
+PATCH http://localhost:8080/api/v1/employees/{{employeeId}}/resign
+
+### 13. 회수 성공 → 200, returnedAt 기록, note는 "신규 입사 / 회수: 퇴사 반납"
+PATCH http://localhost:8080/api/v1/assignments/{{assignmentId}}/return
+Content-Type: application/json
+
+{
+  "note": "퇴사 반납"
+}
+
+### 14. 이미 회수한 건 → 409 ASSIGNMENT_ALREADY_RETURNED (메모가 없으면 본문 없이 보내도 된다)
+PATCH http://localhost:8080/api/v1/assignments/{{assignmentId}}/return
+
+### 15. 없는 지급 건 → 404 ASSIGNMENT_NOT_FOUND
+PATCH http://localhost:8080/api/v1/assignments/999999/return
+
+### 16. 회수 후 자산 상세 → 200, status IN_STOCK, currentUser는 null
+GET http://localhost:8080/api/v1/assets/{{assetId}}
+
+### 17. 회수 후 퇴사 → 200, status RESIGNED
+PATCH http://localhost:8080/api/v1/employees/{{employeeId}}/resign
+
+### 18. 퇴사한 직원에게 지급 → 409 EMPLOYEE_RESIGNED
+POST http://localhost:8080/api/v1/assets/{{assetId}}/assignments
+Content-Type: application/json
+
+{
+  "employeeId": {{employeeId}}
+}
+
+### 19. 퇴사 후에도 이력은 남아 있다 → 200
+GET http://localhost:8080/api/v1/assets/{{assetId}}/assignments

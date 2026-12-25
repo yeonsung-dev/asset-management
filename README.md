@@ -60,7 +60,7 @@ docker compose ps        # STATUS가 Up인지 확인
 ```
 
 - 개발 환경은 `ddl-auto: update`라서 첫 실행 때 테이블이 자동으로 생성됩니다.
-- 앱은 `http://localhost:8080`에서 뜹니다. `http/asset.http`로 API를 직접 호출해 볼 수 있습니다.
+- 앱은 `http://localhost:8080`에서 뜹니다. `http/` 폴더의 `.http` 파일로 API를 직접 호출해 볼 수 있습니다.
 
 ### 4. 테스트
 
@@ -70,7 +70,7 @@ docker compose ps        # STATUS가 Up인지 확인
 
 ## ERD
 
-전체 설계 기준입니다. 현재(1단계 완료) DB에는 `asset` 테이블만 있고, 나머지는 단계별로 추가됩니다.
+전체 설계 기준입니다. 현재 DB에는 `asset`, `department`, `employee`, `assignment` 테이블이 있고, 나머지는 단계별로 추가됩니다. `assignment.assigned_by`는 `user_account`와 함께 3단계에 추가합니다.
 
 ```mermaid
 erDiagram
@@ -154,16 +154,22 @@ erDiagram
 
 모든 경로는 `/api/v1` 아래에 있습니다.
 
-### 구현 완료 (1단계)
+### 구현 완료 (1단계, 2단계 일부)
 
 | 메서드 · 경로 | 설명 | 주요 응답 |
 | --- | --- | --- |
 | GET /assets | 목록. 필터 `status`, `category`, `keyword`(자산번호·모델명·시리얼), 페이징 | 200 |
-| GET /assets/{id} | 상세 | 200, 없으면 404 |
+| GET /assets/{id} | 상세. 사용 중이면 `currentUser` 포함 | 200, 없으면 404 |
 | POST /assets | 등록 | 201 + `Location`, 검증 실패 400, 자산번호·시리얼 중복 409 |
 | PUT /assets/{id} | 수정(status 제외) | 200, 400, 404, 409 |
 | PATCH /assets/{id}/status | REPAIR·DISPOSED·LOST·IN_STOCK으로 변경 | 200, IN_USE 직접 변경은 400 |
 | DELETE /assets/{id} | IN_STOCK 자산만 삭제 | 204, 아니면 409 |
+| GET·POST /departments, PUT·DELETE /departments/{id} | 부서 관리 | 코드 중복 409, 소속 직원 있으면 삭제 409 |
+| GET·POST /employees, GET·PUT /employees/{id} | 직원 관리. 필터 `departmentId`, `status`, `keyword` | 사번·이메일 중복 409 |
+| PATCH /employees/{id}/resign | 퇴사 처리 | 200, 사용 중 자산 있으면 409 |
+| POST /assets/{id}/assignments | 지급 | 201, 사용 중·재고 아님·퇴사 직원 409 |
+| PATCH /assignments/{id}/return | 회수 | 200, 이미 회수했으면 409 |
+| GET /assets/{id}/assignments, GET /employees/{id}/assignments | 지급 이력. `?active=true`면 사용 중만 | 200, 없으면 404 |
 
 목록 요청은 `?page=0&size=20&sort=createdAt,desc` 형식이고, 응답에는 `content`, `page`, `size`, `totalElements`, `totalPages`가 들어갑니다.
 
@@ -177,7 +183,7 @@ erDiagram
 
 | 단계 | API |
 | --- | --- |
-| 2 | 부서 `/departments`, 직원 `/employees`(퇴사 `PATCH /employees/{id}/resign`), 지급 `POST /assets/{id}/assignments`, 회수 `PATCH /assignments/{id}/return`, 이력 조회 |
+| 2 | 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 적용 (새 API 없음) |
 | 3 | 로그인 `POST /auth/login`·`/auth/logout`, `GET /auth/me`, `GET /me/assets` |
 | 4 | 엑셀 양식 `GET /assets/import/template`, 업로드 `POST /assets/import`, 내보내기 `GET /assets/export` |
 | 5 | 라이선스 `/licenses`, 만료 임박 `GET /licenses/expiring`, 좌석 배정·회수, `GET /me/licenses` |
@@ -187,7 +193,7 @@ erDiagram
 | 단계 | 범위 | 상태 |
 | --- | --- | --- |
 | 1 | 자산 CRUD, 목록 검색·페이징, 공통 에러 처리 | ✅ 완료 |
-| 2 | 부서·직원, 지급·회수 이력, 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 | ⏳ 다음 |
+| 2 | 부서·직원, 지급·회수 이력, 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 | 🔧 진행 중 (부서·직원, 지급·회수 완료) |
 | 3 | Spring Security 세션 로그인, ADMIN·USER 권한, 초기 관리자 계정 | 예정 |
 | 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | 예정 |
 | 5 | 소프트웨어 라이선스, 좌석 배정, 만료 임박 조회 | 예정 |

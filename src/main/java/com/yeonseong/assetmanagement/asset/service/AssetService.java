@@ -4,8 +4,9 @@ import com.yeonseong.assetmanagement.asset.domain.Asset;
 import com.yeonseong.assetmanagement.asset.domain.AssetCategory;
 import com.yeonseong.assetmanagement.asset.domain.AssetStatus;
 import com.yeonseong.assetmanagement.asset.dto.*;
-import com.yeonseong.assetmanagement.global.dto.PageResponse;
 import com.yeonseong.assetmanagement.asset.repository.AssetRepository;
+import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
+import com.yeonseong.assetmanagement.global.dto.PageResponse;
 import com.yeonseong.assetmanagement.global.error.BusinessException;
 import com.yeonseong.assetmanagement.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -25,6 +26,7 @@ import java.util.List;
 public class AssetService {
 
     private final AssetRepository assetRepository;
+    private final AssignmentRepository assignmentRepository;
 
     @Transactional
     public AssetResponse create(AssetCreateRequest request) {
@@ -40,8 +42,11 @@ public class AssetService {
         return AssetResponse.from(assetRepository.save(asset));
     }
 
-    public AssetResponse get(Long id) {
-        return AssetResponse.from(findById(id));
+    public AssetDetailResponse get(Long id) {
+        Asset asset = findById(id);
+        return AssetDetailResponse.of(asset, assignmentRepository
+                .findFirstByAssetIdAndReturnedAtIsNullOrderByAssignedAtDesc(id)
+                .orElse(null));
     }
 
     public PageResponse<AssetResponse> list(AssetStatus status, AssetCategory category,
@@ -87,7 +92,7 @@ public class AssetService {
     @Transactional
     public void delete(Long id) {
         Asset asset = findById(id);
-        // 2단계에서 이력(assignment) 존재 여부 검사를 추가한다
+        // 2단계 세 번째 덩이에서 이력(assignment) 존재 여부 검사를 추가한다
         if (asset.getStatus() != AssetStatus.IN_STOCK) {
             throw new BusinessException(ErrorCode.ASSET_HAS_HISTORY);
         }

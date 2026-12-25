@@ -75,7 +75,17 @@
 | `ASSIGNMENT_ALREADY_RETURNED` | 409 | "이미 회수된 지급 건입니다." |
 | `EMPLOYEE_RESIGNED` | 409 | "퇴사한 직원에게는 지급할 수 없습니다." |
 
+### 추가 ErrorCode (2026-12-25 승인)
+
+| 코드 | 상태 | 언제 |
+| --- | --- | --- |
+| `ASSIGNMENT_NOT_FOUND` | 404 | 없는 지급 건 회수 |
+| `EMPLOYEE_HAS_ACTIVE_ASSETS` | 409 | 사용 중 자산이 있는 직원의 퇴사 처리 |
+
 ## 5. 관련 결정
 
-- `assignment.assigned_by`: 2단계에서는 NULL 허용으로 둔다. 3단계에서 로그인한 관리자(user_account)로 채운다.
+- 지급·회수 시각은 서버 현재 시각으로 기록한다. 요청으로 받지 않는다.
+- 회수 메모는 선택이고, 지급 메모 뒤에 `/ 회수: ...`로 이어 붙인다.
+
+- `assignment.assigned_by`: 참조할 `user_account`가 3단계에 생기므로, 컬럼도 3단계에서 FK와 함께 추가한다. 2단계에 만든 이력은 처리자를 알 수 없으므로 NULL을 허용한다. (2026-12-25 변경: 기존 결정은 2단계에 NULL 허용 컬럼을 미리 만드는 것이었다)
 - 퇴사(RESIGNED) 직원에게 지급: `EMPLOYEE_RESIGNED` 409로 거부한다. 퇴사자에게 장비가 나가면 회수할 경로가 없어지기 때문이다.
