@@ -40,3 +40,8 @@ out/
 
 ### IntelliJ HTTP Client 비밀값 ###
 http-client.private.env.json
+
+### 운영 비밀값·백업 ###
+.env.*
+!.env.prod.example
+backups/

@@ -21,6 +21,10 @@ spring:
     #jpa는 DB를 다루는 방식에 대한 설정 ddl-auto: update는 앞으로 만들 자바 엔티티 클래스를 보고 테이블을 자동으로 만들거나 고쳐줌
     #show-sql: true는 스프링이 DB에 날리는 SQL을 콘솔에 보여줍니다. 공부할 때 이게 정말 중요. java 코드 한 줄이 실제 어떤 SQL로 바뀌는지 보임
 
+  flyway:
+    enabled: false
+    #개발에서는 ddl-auto가 테이블을 만들고, 운영(application-prod.yaml)에서만 Flyway를 씀
+
   servlet:
     multipart:
       max-file-size: 5MB

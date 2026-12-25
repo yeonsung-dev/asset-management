@@ -25,6 +25,7 @@
 | 빌드 | Gradle (Groovy DSL) | 9.7.1 |
 | DB | MySQL (Docker Compose로 실행) | 8.4 |
 | 엑셀 | Apache POI | 6.0.1 |
+| DB 변경 관리 | Flyway (운영 프로필) | Spring Boot 관리 버전 |
 | 기타 | Lombok | Spring Boot 관리 버전 |
 | 개발 도구 | IntelliJ, DBeaver, Apple Silicon Mac | - |
 
@@ -69,6 +70,18 @@ docker compose ps        # STATUS가 Up인지 확인
 ```bash
 ./gradlew test
 ```
+
+## 운영
+
+앱, DB, 자동 백업을 `docker-compose.prod.yml`로 함께 띄웁니다. 배포, 로그 확인, 백업·복구, 계정 관리, 장애 확인 순서는 [운영 문서](docs/operations.md)에 있습니다.
+
+```bash
+cp .env.prod.example .env.prod    # 값을 채운다
+docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build --wait
+```
+
+- 운영에서는 앱이 테이블을 바꾸지 않습니다(`ddl-auto: validate`). 테이블 변경은 `db/migration`의 SQL 파일로만 하고 Flyway가 적용 기록을 남깁니다.
+- 매일 03:00에 백업하고 7일 보관합니다. 데이터 삭제와 DB 볼륨 손실을 가정해 실제로 복구해 봤고, 복구 전후 테이블 체크섬이 일치했습니다([기록](docs/operations.md#복구-시험-기록)).
 
 ## ERD
 
@@ -205,7 +218,7 @@ erDiagram
 | 3 | Spring Security 세션 로그인, ADMIN·USER 권한, 초기 관리자 계정 | ✅ 완료 |
 | 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | ✅ 완료 |
 | 5 | 소프트웨어 라이선스, 좌석 배정, 만료 임박 조회 | ✅ 완료 |
-| 6 | 운영: 서버 배포, 운영 프로필(`ddl-auto: validate`), DB 자동 백업·복구 테스트, 로그 확인, 계정 관리 절차 | ⏳ 다음 |
+| 6 | 운영: 서버 배포, 운영 프로필(`ddl-auto: validate`), DB 자동 백업·복구 테스트, 로그 확인, 계정 관리 절차 | 🔧 진행 중 (로컬 운영 구성·백업·복구 완료, 서버 배포·HTTPS 남음) |
 | 화면 | 관리자용 최소 CRUD 화면 | 예정 |
 
 단계별 상세 기록은 `docs/progress/`에 있습니다.
@@ -235,3 +248,9 @@ erDiagram
 - **문제**: IntelliJ HTTP Client로 로그인한 뒤 보낸 등록·수정 요청이 모두 403으로 거부됐다.
 - **원인**: 로그인할 때 Spring Security 기본 전략이 `XSRF-TOKEN` 쿠키를 삭제용과 새 값으로 한 응답에 두 번 보냈고, HTTP Client가 새 토큰까지 지웠다.
 - **해결**: 로그인할 때 새 토큰 쿠키만 한 번 보내도록 바꾸고, 쿠키가 한 번만 내려가는지 테스트를 추가했다.
+
+### 오래된 백업으로 복구하면 복구할 파일이 지워질 수 있었음
+
+- **문제**: 7일이 지난 백업 파일로 복구를 시작하면, DB를 비운 뒤 넣을 파일이 없어질 수 있었다(복구 시험 중 스크립트를 검토하다 발견).
+- **원인**: 복구 스크립트는 먼저 현재 상태를 백업하는데, 이 백업이 끝나면서 7일 지난 파일을 정리했다. 복구하려던 파일도 정리 대상이었다.
+- **해결**: 복구 직전 백업은 오래된 파일을 정리하지 않게 하고, 10일 지난 백업으로 실제 복구해 데이터가 일치하는 것을 확인했다.
