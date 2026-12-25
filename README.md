@@ -25,6 +25,7 @@
 | 빌드 | Gradle (Groovy DSL) | 9.7.1 |
 | DB | MySQL (Docker Compose로 실행) | 8.4 |
 | 엑셀 | Apache POI | 6.0.1 |
+| 화면 | HTML·CSS·JavaScript (프레임워크 없음, Spring Boot가 제공) | - |
 | DB 변경 관리 | Flyway (운영 프로필) | Spring Boot 관리 버전 |
 | 기타 | Lombok | Spring Boot 관리 버전 |
 | 개발 도구 | IntelliJ, DBeaver, Apple Silicon Mac | - |
@@ -64,6 +65,8 @@ docker compose ps        # STATUS가 Up인지 확인
 
 - 개발 환경은 `ddl-auto: update`라서 첫 실행 때 테이블이 자동으로 생성됩니다.
 - 앱은 `http://localhost:8080`에서 뜹니다. `http/` 폴더의 `.http` 파일로 API를 직접 호출해 볼 수 있습니다. 로그인이 필요하므로 `http/auth.http`를 먼저 보냅니다.
+
+실행한 뒤 브라우저에서 `http://localhost:8080`에 접속해 `.env`의 `ADMIN_LOGIN_ID`, `ADMIN_PASSWORD`로 로그인합니다.
 
 ### 4. 테스트
 
@@ -219,7 +222,7 @@ erDiagram
 | 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | ✅ 완료 |
 | 5 | 소프트웨어 라이선스, 좌석 배정, 만료 임박 조회 | ✅ 완료 |
 | 6 | 운영: 서버 배포, 운영 프로필(`ddl-auto: validate`), DB 자동 백업·복구 테스트, 로그 확인, 계정 관리 절차 | 🔧 진행 중 (로컬 운영 구성·백업·복구 완료, 서버 배포·HTTPS 남음) |
-| 화면 | 관리자용 최소 CRUD 화면 | 예정 |
+| 화면 | 관리자용 CRUD 화면, 일반 사용자용 내 정보 화면 | ✅ 완료 |
 
 단계별 상세 기록은 `docs/progress/`에 있습니다.
 

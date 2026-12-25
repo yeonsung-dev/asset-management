@@ -43,6 +43,8 @@ public class SecurityConfig {
                 // 위에서부터 먼저 맞는 규칙이 적용된다. 새 API는 따로 열지 않으면 관리자 전용이다.
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        // 화면 파일에는 데이터가 없다. 데이터는 아래 API 규칙이 지킨다.
+                        .requestMatchers(HttpMethod.GET, "/", "/index.html", "/css/**", "/js/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
                         .requestMatchers("/api/v1/auth/me", "/api/v1/me/**").authenticated()
                         .requestMatchers("/api/v1/**").hasRole("ADMIN")
@@ -51,6 +53,10 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfTokenRepository)
                         .csrfTokenRequestHandler(csrfTokenRequestHandler))
+                // 이 서버가 준 스크립트만 실행하게 한다. 악성 스크립트가 끼어들어도 브라우저가 막는다.
+                .headers(headers -> headers.contentSecurityPolicy(csp -> csp.policyDirectives(
+                        "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; "
+                                + "form-action 'self'; frame-ancestors 'none'")))
                 // 로그인 화면으로 보냈다가 되돌리는 기능. API 서버라 필요 없고, 미로그인 요청마다 세션이 생긴다.
                 .requestCache(cache -> cache.disable())
                 .logout(logout -> logout

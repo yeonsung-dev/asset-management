@@ -102,6 +102,15 @@ class SecurityConfigTest {
     }
 
     @Test
+    @DisplayName("화면 파일은 로그인 없이 열리고, 외부 스크립트를 막는 헤더가 붙음")
+    void staticFiles_public() throws Exception {
+        for (String path : new String[]{"/", "/index.html", "/js/app.js", "/css/style.css"}) {
+            mockMvc.perform(get(path)).andExpect(status().isOk())
+                    .andExpect(header().string("Content-Security-Policy", org.hamcrest.Matchers.startsWith("default-src 'self'")));
+        }
+    }
+
+    @Test
     @DisplayName("관리자는 자산 API 사용 가능")
     void admin_allowed() throws Exception {
         MockHttpSession session = login("admin");
