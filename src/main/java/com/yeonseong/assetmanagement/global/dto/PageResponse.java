@@ -1,4 +1,4 @@
-package com.yeonseong.assetmanagement.asset.dto;
+package com.yeonseong.assetmanagement.global.dto;
 
 import org.springframework.data.domain.Page;
 

@@ -4,6 +4,7 @@ import com.yeonseong.assetmanagement.asset.domain.Asset;
 import com.yeonseong.assetmanagement.asset.domain.AssetCategory;
 import com.yeonseong.assetmanagement.asset.domain.AssetStatus;
 import com.yeonseong.assetmanagement.asset.dto.*;
+import com.yeonseong.assetmanagement.global.dto.PageResponse;
 import com.yeonseong.assetmanagement.asset.repository.AssetRepository;
 import com.yeonseong.assetmanagement.global.error.BusinessException;
 import com.yeonseong.assetmanagement.global.error.ErrorCode;

@@ -3,6 +3,7 @@ package com.yeonseong.assetmanagement.asset.controller;
 import com.yeonseong.assetmanagement.asset.domain.AssetCategory;
 import com.yeonseong.assetmanagement.asset.domain.AssetStatus;
 import com.yeonseong.assetmanagement.asset.dto.*;
+import com.yeonseong.assetmanagement.global.dto.PageResponse;
 import com.yeonseong.assetmanagement.asset.service.AssetService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

@@ -1,0 +1,89 @@
+### 부서 API 확인용 요청
+### 실행 순서대로 보내면 된다. id는 빈 DB 기준(1, 2...)이므로 다르면 맞춰서 바꾼다.
+
+### ── 등록 (POST) ────────────────────────────────────────────────
+
+### 1. 부서 등록 성공 → 201 + Location 헤더
+POST http://localhost:8080/api/v1/departments
+Content-Type: application/json
+
+{
+  "code": "IT01",
+  "name": "IT운영팀"
+}
+
+### 2. 두 번째 부서 등록 → 201 (삭제 확인용, 직원 없이 둔다)
+POST http://localhost:8080/api/v1/departments
+Content-Type: application/json
+
+{
+  "code": "TMP01",
+  "name": "임시 TF"
+}
+
+### 3. 부서 코드 중복 → 409 DUPLICATE_DEPARTMENT_CODE
+POST http://localhost:8080/api/v1/departments
+Content-Type: application/json
+
+{
+  "code": "IT01",
+  "name": "다른 이름"
+}
+
+### 4. 필수값 누락 → 400 INVALID_INPUT + errors 배열(code, name)
+POST http://localhost:8080/api/v1/departments
+Content-Type: application/json
+
+{
+  "code": "",
+  "name": ""
+}
+
+### ── 조회 (GET) ─────────────────────────────────────────────────
+
+### 5. 목록 → 200 + content, totalElements
+GET http://localhost:8080/api/v1/departments
+
+### 6. 목록 정렬 변경 → 코드 오름차순
+GET http://localhost:8080/api/v1/departments?sort=code,asc
+
+### ── 수정 (PUT) ─────────────────────────────────────────────────
+
+### 7. 부서명 수정 성공 → 200
+PUT http://localhost:8080/api/v1/departments/1
+Content-Type: application/json
+
+{
+  "code": "IT01",
+  "name": "IT인프라팀"
+}
+
+### 8. 다른 부서의 코드로 수정 → 409 DUPLICATE_DEPARTMENT_CODE
+PUT http://localhost:8080/api/v1/departments/2
+Content-Type: application/json
+
+{
+  "code": "IT01",
+  "name": "임시 TF"
+}
+
+### 9. 없는 부서 수정 → 404 DEPARTMENT_NOT_FOUND
+PUT http://localhost:8080/api/v1/departments/999
+Content-Type: application/json
+
+{
+  "code": "NONE",
+  "name": "없음"
+}
+
+### ── 삭제 (DELETE) ──────────────────────────────────────────────
+
+### 10. 소속 직원이 있는 부서 삭제 → 409 DEPARTMENT_HAS_EMPLOYEES
+### (먼저 employee.http 1번으로 1번 부서에 직원을 등록한 뒤 보낸다)
+DELETE http://localhost:8080/api/v1/departments/1
+
+### 11. 직원 없는 부서 삭제 → 204
+DELETE http://localhost:8080/api/v1/departments/2
+
+### 12. 없는 부서 삭제 → 404 DEPARTMENT_NOT_FOUND
+DELETE http://localhost:8080/api/v1/departments/999

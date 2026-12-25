@@ -1,0 +1,138 @@
+### 직원 API 확인용 요청
+### department.http 1번(IT01 부서 등록)을 먼저 보낸다. 부서 id는 1로 가정한다.
+
+### ── 등록 (POST) ────────────────────────────────────────────────
+
+### 1. 직원 등록 성공 → 201 + Location, status ACTIVE, 응답에 부서 코드·이름 포함
+POST http://localhost:8080/api/v1/employees
+Content-Type: application/json
+
+{
+  "empNo": "E2026001",
+  "name": "홍길동",
+  "email": "hong@example.com",
+  "departmentId": 1
+}
+
+### 2. 두 번째 직원 등록 → 201 (퇴사 확인용)
+POST http://localhost:8080/api/v1/employees
+Content-Type: application/json
+
+{
+  "empNo": "E2026002",
+  "name": "김철수",
+  "email": "kim@example.com",
+  "departmentId": 1
+}
+
+### 3. 사번 중복 → 409 DUPLICATE_EMP_NO
+POST http://localhost:8080/api/v1/employees
+Content-Type: application/json
+
+{
+  "empNo": "E2026001",
+  "name": "이영희",
+  "email": "lee@example.com",
+  "departmentId": 1
+}
+
+### 4. 이메일 중복 → 409 DUPLICATE_EMAIL
+POST http://localhost:8080/api/v1/employees
+Content-Type: application/json
+
+{
+  "empNo": "E2026003",
+  "name": "이영희",
+  "email": "hong@example.com",
+  "departmentId": 1
+}
+
+### 5. 이메일 형식 오류 + 부서 누락 → 400 INVALID_INPUT + errors 배열
+POST http://localhost:8080/api/v1/employees
+Content-Type: application/json
+
+{
+  "empNo": "E2026003",
+  "name": "이영희",
+  "email": "not-an-email"
+}
+
+### 6. 없는 부서 → 404 DEPARTMENT_NOT_FOUND
+POST http://localhost:8080/api/v1/employees
+Content-Type: application/json
+
+{
+  "empNo": "E2026003",
+  "name": "이영희",
+  "email": "lee@example.com",
+  "departmentId": 999
+}
+
+### ── 조회 (GET) ─────────────────────────────────────────────────
+
+### 7. 단건 조회 → 200
+GET http://localhost:8080/api/v1/employees/1
+
+### 8. 없는 직원 → 404 EMPLOYEE_NOT_FOUND
+GET http://localhost:8080/api/v1/employees/999
+
+### 9. 전체 목록 → 200 (콘솔 SQL에서 employee와 department가 JOIN 한 번으로 조회되는지 확인)
+GET http://localhost:8080/api/v1/employees
+
+### 10. 부서 필터
+GET http://localhost:8080/api/v1/employees?departmentId=1
+
+### 11. 키워드 검색 (사번·이름·이메일)
+GET http://localhost:8080/api/v1/employees?keyword=홍길동
+
+### 12. 상태 필터 (15번 퇴사 처리 후 보내면 김철수만 나온다)
+GET http://localhost:8080/api/v1/employees?status=RESIGNED
+
+### 13. 없는 상태값 → 400 INVALID_INPUT
+GET http://localhost:8080/api/v1/employees?status=RETIRED
+
+### ── 수정 (PUT) ─────────────────────────────────────────────────
+
+### 14-1. 이름 수정 성공 → 200
+PUT http://localhost:8080/api/v1/employees/1
+Content-Type: application/json
+
+{
+  "empNo": "E2026001",
+  "name": "홍길동(IT)",
+  "email": "hong@example.com",
+  "departmentId": 1
+}
+
+### 14-2. 다른 직원의 이메일로 수정 → 409 DUPLICATE_EMAIL
+PUT http://localhost:8080/api/v1/employees/1
+Content-Type: application/json
+
+{
+  "empNo": "E2026001",
+  "name": "홍길동",
+  "email": "kim@example.com",
+  "departmentId": 1
+}
+
+### 14-3. 없는 직원 수정 → 404 EMPLOYEE_NOT_FOUND
+PUT http://localhost:8080/api/v1/employees/999
+Content-Type: application/json
+
+{
+  "empNo": "E9999999",
+  "name": "없음",
+  "email": "none@example.com",
+  "departmentId": 1
+}
+
+### ── 퇴사 (PATCH) ───────────────────────────────────────────────
+
+### 15. 퇴사 처리 성공 → 200, status RESIGNED (행은 삭제되지 않는다)
+PATCH http://localhost:8080/api/v1/employees/2/resign
+
+### 16. 이미 퇴사한 직원 → 409 EMPLOYEE_ALREADY_RESIGNED
+PATCH http://localhost:8080/api/v1/employees/2/resign
+
+### 17. 없는 직원 퇴사 → 404 EMPLOYEE_NOT_FOUND
+PATCH http://localhost:8080/api/v1/employees/999/resign

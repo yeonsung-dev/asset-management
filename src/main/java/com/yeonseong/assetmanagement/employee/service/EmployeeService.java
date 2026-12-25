@@ -1,0 +1,126 @@
+package com.yeonseong.assetmanagement.employee.service;
+
+import com.yeonseong.assetmanagement.department.domain.Department;
+import com.yeonseong.assetmanagement.department.repository.DepartmentRepository;
+import com.yeonseong.assetmanagement.employee.domain.Employee;
+import com.yeonseong.assetmanagement.employee.domain.EmployeeStatus;
+import com.yeonseong.assetmanagement.employee.dto.EmployeeRequest;
+import com.yeonseong.assetmanagement.employee.dto.EmployeeResponse;
+import com.yeonseong.assetmanagement.employee.repository.EmployeeRepository;
+import com.yeonseong.assetmanagement.global.dto.PageResponse;
+import com.yeonseong.assetmanagement.global.error.BusinessException;
+import com.yeonseong.assetmanagement.global.error.ErrorCode;
+import jakarta.persistence.criteria.Predicate;
+import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class EmployeeService {
+
+    private final EmployeeRepository employeeRepository;
+    private final DepartmentRepository departmentRepository;
+
+    @Transactional
+    public EmployeeResponse create(EmployeeRequest request) {
+        String empNo = request.normalizedEmpNo();
+        String email = request.normalizedEmail();
+
+        if (employeeRepository.existsByEmpNo(empNo)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMP_NO);
+        }
+        if (employeeRepository.existsByEmail(email)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        }
+        Department department = findDepartment(request.departmentId());
+
+        Employee employee = Employee.builder()
+                .empNo(empNo)
+                .name(request.normalizedName())
+                .email(email)
+                .department(department)
+                .build();
+        return EmployeeResponse.from(employeeRepository.save(employee));
+    }
+
+    public EmployeeResponse get(Long id) {
+        return EmployeeResponse.from(findById(id));
+    }
+
+    public PageResponse<EmployeeResponse> list(Long departmentId, EmployeeStatus status,
+                                               String keyword, Pageable pageable) {
+        Specification<Employee> spec = buildSpec(departmentId, status, keyword);
+        return PageResponse.from(employeeRepository.findAll(spec, pageable).map(EmployeeResponse::from));
+    }
+
+    @Transactional
+    public EmployeeResponse update(Long id, EmployeeRequest request) {
+        Employee employee = findById(id);
+
+        String empNo = request.normalizedEmpNo();
+        String email = request.normalizedEmail();
+
+        if (employeeRepository.existsByEmpNoAndIdNot(empNo, id)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMP_NO);
+        }
+        if (employeeRepository.existsByEmailAndIdNot(email, id)) {
+            throw new BusinessException(ErrorCode.DUPLICATE_EMAIL);
+        }
+        Department department = findDepartment(request.departmentId());
+
+        employee.update(empNo, request.normalizedName(), email, department);
+        return EmployeeResponse.from(employee);
+    }
+
+    @Transactional
+    public EmployeeResponse resign(Long id) {
+        Employee employee = findById(id);
+        if (employee.isResigned()) {
+            throw new BusinessException(ErrorCode.EMPLOYEE_ALREADY_RESIGNED);
+        }
+        // 2단계 두 번째 덩이(지급·회수)에서 사용 중인 자산 검사를 추가한다.
+        // 5단계(라이선스)에서 사용 중인 라이선스 검사를 추가한다.
+        employee.resign();
+        return EmployeeResponse.from(employee);
+    }
+
+    private Employee findById(Long id) {
+        return employeeRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.EMPLOYEE_NOT_FOUND));
+    }
+
+    private Department findDepartment(Long departmentId) {
+        return departmentRepository.findById(departmentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.DEPARTMENT_NOT_FOUND));
+    }
+
+    private Specification<Employee> buildSpec(Long departmentId, EmployeeStatus status, String keyword) {
+        return (root, query, cb) -> {
+            List<Predicate> predicates = new ArrayList<>();
+
+            if (departmentId != null) {
+                predicates.add(cb.equal(root.get("department").get("id"), departmentId));
+            }
+            if (status != null) {
+                predicates.add(cb.equal(root.get("status"), status));
+            }
+            if (keyword != null && !keyword.isBlank()) {
+                String pattern = "%" + keyword.trim() + "%";
+                predicates.add(cb.or(
+                        cb.like(root.get("empNo"), pattern),
+                        cb.like(root.get("name"), pattern),
+                        cb.like(root.get("email"), pattern)
+                ));
+            }
+
+            return cb.and(predicates.toArray(new Predicate[0]));
+        };
+    }
+}

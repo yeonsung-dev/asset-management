@@ -16,7 +16,17 @@ public enum ErrorCode {
     DUPLICATE_SERIAL_NO(HttpStatus.CONFLICT, "이미 등록된 시리얼 번호입니다."),
     ASSET_HAS_HISTORY(HttpStatus.CONFLICT, "이력이 있는 자산은 삭제할 수 없습니다. 폐기 처리(DISPOSED)를 사용하세요."),
     // IN_USE는 지급으로만 바뀌므로 현재 상태와 무관하게 항상 잘못된 요청 → 400
-    ASSET_STATUS_CHANGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "해당 상태로는 직접 변경할 수 없습니다. IN_USE는 지급을 통해서만 설정됩니다.");
+    ASSET_STATUS_CHANGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "해당 상태로는 직접 변경할 수 없습니다. IN_USE는 지급을 통해서만 설정됩니다."),
+
+    DEPARTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "부서를 찾을 수 없습니다."),
+    DUPLICATE_DEPARTMENT_CODE(HttpStatus.CONFLICT, "이미 등록된 부서 코드입니다."),
+    // 퇴사자를 포함해 소속 직원이 한 명이라도 있으면 FK가 깨지므로 삭제 불가
+    DEPARTMENT_HAS_EMPLOYEES(HttpStatus.CONFLICT, "소속 직원이 있는 부서는 삭제할 수 없습니다."),
+
+    EMPLOYEE_NOT_FOUND(HttpStatus.NOT_FOUND, "직원을 찾을 수 없습니다."),
+    DUPLICATE_EMP_NO(HttpStatus.CONFLICT, "이미 등록된 사번입니다."),
+    DUPLICATE_EMAIL(HttpStatus.CONFLICT, "이미 등록된 이메일입니다."),
+    EMPLOYEE_ALREADY_RESIGNED(HttpStatus.CONFLICT, "이미 퇴사 처리된 직원입니다.");
 
     private final HttpStatus status;
     private final String message;

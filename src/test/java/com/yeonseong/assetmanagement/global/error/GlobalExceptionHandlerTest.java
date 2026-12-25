@@ -1,10 +1,12 @@
 package com.yeonseong.assetmanagement.global.error;
 
+import com.yeonseong.assetmanagement.employee.domain.EmployeeStatus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,5 +24,18 @@ class GlobalExceptionHandlerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(response.getBody().code()).isEqualTo("DATA_INTEGRITY_VIOLATION");
+    }
+
+    @Test
+    @DisplayName("쿼리 파라미터 enum 변환 실패는 400 INVALID_INPUT + 파라미터 이름")
+    void handleTypeMismatch() {
+        MethodArgumentTypeMismatchException e = new MethodArgumentTypeMismatchException(
+                "RETIRED", EmployeeStatus.class, "status", null, null);
+
+        ResponseEntity<ErrorResponse> response = handler.handleTypeMismatch(e);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(response.getBody().code()).isEqualTo("INVALID_INPUT");
+        assertThat(response.getBody().errors().getFirst().field()).isEqualTo("status");
     }
 }
