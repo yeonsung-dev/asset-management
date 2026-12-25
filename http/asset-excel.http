@@ -1,0 +1,93 @@
+### 엑셀 양식·업로드·내보내기 확인용 요청
+### auth.http 0·3번(관리자 로그인)을 먼저 보낸다. 안 하면 401 또는 403이 나온다.
+### 예제 파일은 http/samples에 있다. 직접 고친 파일을 올리려면 그 폴더의 파일을 바꾸면 된다.
+### 파일을 내려받는 응답은 IntelliJ 결과 창에 저장 경로가 나온다.
+
+### 1. 업로드 양식 받기 → 200, xlsx 파일 (자산·작성안내 시트)
+GET http://localhost:8080/api/v1/assets/import/template
+
+### 2. 검사만 하기(dryRun) → 200, dryRun true, 저장되지 않음
+POST http://localhost:8080/api/v1/assets/import?dryRun=true
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: multipart/form-data; boundary=excel
+
+--excel
+Content-Disposition: form-data; name="file"; filename="asset-import.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./samples/asset-import.xlsx
+--excel--
+
+### 3. 저장되지 않았는지 확인 → 200, totalElements 0
+GET http://localhost:8080/api/v1/assets?keyword=HW-XLS
+
+### 4. 실제 업로드 → 200, created 2 (처음 실행할 때)
+POST http://localhost:8080/api/v1/assets/import
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: multipart/form-data; boundary=excel
+
+--excel
+Content-Disposition: form-data; name="file"; filename="asset-import.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./samples/asset-import.xlsx
+--excel--
+
+### 5. 같은 파일 다시 업로드 → 200, created 0, updated 2 (자산번호 기준 수정)
+POST http://localhost:8080/api/v1/assets/import
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: multipart/form-data; boundary=excel
+
+--excel
+Content-Disposition: form-data; name="file"; filename="asset-import.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./samples/asset-import.xlsx
+--excel--
+
+### 6. 오류가 있는 파일 → 400 EXCEL_ROW_INVALID, 행별 사유. 정상인 2행도 저장되지 않음
+POST http://localhost:8080/api/v1/assets/import
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: multipart/form-data; boundary=excel
+
+--excel
+Content-Disposition: form-data; name="file"; filename="asset-import-errors.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+< ./samples/asset-import-errors.xlsx
+--excel--
+
+### 7. 전체 롤백 확인 → 200, totalElements 0
+GET http://localhost:8080/api/v1/assets?keyword=HW-ERR
+
+### 8. 엑셀이 아닌 파일 → 400 INVALID_EXCEL_FILE
+POST http://localhost:8080/api/v1/assets/import
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: multipart/form-data; boundary=excel
+
+--excel
+Content-Disposition: form-data; name="file"; filename="fake.xlsx"
+Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+
+not an excel file
+--excel--
+
+### 9. 파일 없이 요청 → 400 INVALID_INPUT
+POST http://localhost:8080/api/v1/assets/import
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: multipart/form-data; boundary=excel
+
+--excel
+Content-Disposition: form-data; name="other"
+
+x
+--excel--
+
+### 10. 전체 내보내기 → 200, xlsx 파일 (상태 열 포함)
+GET http://localhost:8080/api/v1/assets/export
+
+### 11. 필터 적용 내보내기 → 200, 모니터만
+GET http://localhost:8080/api/v1/assets/export?category=MONITOR&keyword=HW-XLS
+
+### 12. 없는 상태값 → 400 INVALID_INPUT
+GET http://localhost:8080/api/v1/assets/export?status=RETIRED

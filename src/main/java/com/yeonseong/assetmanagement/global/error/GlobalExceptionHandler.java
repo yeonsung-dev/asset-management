@@ -9,6 +9,9 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 import java.util.List;
 
@@ -19,7 +22,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
         ErrorCode code = e.getErrorCode();
-        return ResponseEntity.status(code.getStatus()).body(ErrorResponse.of(code, e.getMessage()));
+        return ResponseEntity.status(code.getStatus()).body(ErrorResponse.of(code, e.getMessage(), e.getErrors()));
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -33,6 +36,21 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleNotReadable(HttpMessageNotReadableException e) {
         return ResponseEntity.badRequest().body(ErrorResponse.of(ErrorCode.INVALID_INPUT));
+    }
+
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    public ResponseEntity<ErrorResponse> handleMissingPart(MissingServletRequestPartException e) {
+        List<ErrorResponse.FieldError> errors = List.of(
+                new ErrorResponse.FieldError(e.getRequestPartName(), "필수 입력입니다."));
+        return ResponseEntity.badRequest().body(ErrorResponse.of(ErrorCode.INVALID_INPUT, errors));
+    }
+
+    // 파일 크기 초과, 파일 전송 형식이 아닌 요청
+    @ExceptionHandler(MultipartException.class)
+    public ResponseEntity<ErrorResponse> handleMultipart(MultipartException e) {
+        String message = e instanceof MaxUploadSizeExceededException
+                ? "5MB 이하의 파일만 올릴 수 있습니다." : "파일 업로드 요청이 올바르지 않습니다.";
+        return ResponseEntity.badRequest().body(ErrorResponse.of(ErrorCode.INVALID_EXCEL_FILE, message, List.of()));
     }
 
     // 쿼리 파라미터·경로 변수 타입 변환 실패(예: ?status=RETIRED, /employees/abc)도 같은 에러 형식으로 400 응답

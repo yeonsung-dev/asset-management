@@ -27,6 +27,9 @@ public enum ErrorCode {
     // IN_USE는 지급으로만 바뀌므로 현재 상태와 무관하게 항상 잘못된 요청 → 400
     ASSET_STATUS_CHANGE_NOT_ALLOWED(HttpStatus.BAD_REQUEST, "해당 상태로는 직접 변경할 수 없습니다. IN_USE는 지급을 통해서만 설정됩니다."),
 
+    INVALID_EXCEL_FILE(HttpStatus.BAD_REQUEST, "엑셀 파일이 올바르지 않습니다."),
+    EXCEL_ROW_INVALID(HttpStatus.BAD_REQUEST, "오류가 있는 행이 있어 저장하지 않았습니다."),
+
     DEPARTMENT_NOT_FOUND(HttpStatus.NOT_FOUND, "부서를 찾을 수 없습니다."),
     DUPLICATE_DEPARTMENT_CODE(HttpStatus.CONFLICT, "이미 등록된 부서 코드입니다."),
     // 퇴사자를 포함해 소속 직원이 한 명이라도 있으면 FK가 깨지므로 삭제 불가

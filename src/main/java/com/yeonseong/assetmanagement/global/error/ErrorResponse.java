@@ -14,8 +14,8 @@ public record ErrorResponse(
         return new ErrorResponse(errorCode.name(), errorCode.getMessage(), List.of());
     }
 
-    public static ErrorResponse of(ErrorCode errorCode, String message) {
-        return new ErrorResponse(errorCode.name(), message, List.of());
+    public static ErrorResponse of(ErrorCode errorCode, String message, List<FieldError> errors) {
+        return new ErrorResponse(errorCode.name(), message, errors);
     }
 
     public static ErrorResponse of(ErrorCode errorCode, List<FieldError> errors) {

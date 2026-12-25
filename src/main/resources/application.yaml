@@ -21,7 +21,16 @@ spring:
     #jpa는 DB를 다루는 방식에 대한 설정 ddl-auto: update는 앞으로 만들 자바 엔티티 클래스를 보고 테이블을 자동으로 만들거나 고쳐줌
     #show-sql: true는 스프링이 DB에 날리는 SQL을 콘솔에 보여줍니다. 공부할 때 이게 정말 중요. java 코드 한 줄이 실제 어떤 SQL로 바뀌는지 보임
 
+  servlet:
+    multipart:
+      max-file-size: 5MB
+      max-request-size: 6MB
+      #엑셀 업로드 크기 제한. request는 파일에 붙는 부가 정보까지 합친 크기
+
 server:
+  tomcat:
+    max-swallow-size: 20MB
+    #제한보다 큰 파일이 와도 끝까지 받아 버린 뒤 응답함. 기본값(2MB)이면 연결이 먼저 끊겨서 에러 메시지를 못 받음
   servlet:
     session:
       timeout: 30m

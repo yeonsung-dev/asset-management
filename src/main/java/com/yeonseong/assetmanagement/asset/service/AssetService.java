@@ -12,6 +12,7 @@ import com.yeonseong.assetmanagement.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +28,7 @@ public class AssetService {
 
     private final AssetRepository assetRepository;
     private final AssignmentRepository assignmentRepository;
+    private final AssetExcelWriter assetExcelWriter;
 
     @Transactional
     public AssetResponse create(AssetCreateRequest request) {
@@ -55,6 +57,11 @@ public class AssetService {
         Page<AssetResponse> page = assetRepository.findAll(spec, pageable)
                 .map(AssetResponse::from);
         return PageResponse.from(page);
+    }
+
+    public byte[] export(AssetStatus status, AssetCategory category, String keyword) {
+        return assetExcelWriter.writeAssets(
+                assetRepository.findAll(buildSpec(status, category, keyword), Sort.by("assetTag")));
     }
 
     @Transactional

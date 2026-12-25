@@ -43,6 +43,9 @@ class AssetServiceTest {
     @Mock
     private AssignmentRepository assignmentRepository;
 
+    @Mock
+    private AssetExcelWriter assetExcelWriter;
+
     private AssetCreateRequest createRequest(String assetTag, String serialNo) {
         return new AssetCreateRequest(
                 assetTag, serialNo, AssetCategory.LAPTOP,

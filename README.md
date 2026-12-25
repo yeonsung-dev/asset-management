@@ -24,10 +24,9 @@
 | 프레임워크 | Spring Boot (Web MVC, Data JPA, Validation, Security) | 4.1.1 |
 | 빌드 | Gradle (Groovy DSL) | 9.7.1 |
 | DB | MySQL (Docker Compose로 실행) | 8.4 |
+| 엑셀 | Apache POI | 6.0.1 |
 | 기타 | Lombok | Spring Boot 관리 버전 |
 | 개발 도구 | IntelliJ, DBeaver, Apple Silicon Mac | - |
-
-추가 예정: Apache POI(4단계)
 
 ## 실행 방법
 
@@ -160,7 +159,7 @@ erDiagram
 
 인증은 세션 방식(`JSESSIONID` 쿠키)입니다. 변경 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 함께 보내야 합니다.
 
-### 구현 완료 (1~3단계)
+### 구현 완료 (1~4단계)
 
 | 메서드 · 경로 | 설명 | 주요 응답 |
 | --- | --- | --- |
@@ -178,6 +177,9 @@ erDiagram
 | GET /assets/{id}/assignments, GET /employees/{id}/assignments | 지급 이력. `?active=true`면 사용 중만 | 200, 없으면 404 |
 | POST /auth/login, POST /auth/logout, GET /auth/me | 로그인, 로그아웃, 내 정보 | 200·204, 로그인 실패 401 |
 | POST /user-accounts | 계정 등록 | 201, 아이디 중복·이미 계정 있는 직원 409 |
+| GET /assets/import/template | 엑셀 업로드 양식 | 200 xlsx |
+| POST /assets/import | 엑셀 업로드. 자산번호 기준 등록·수정, `?dryRun=true`면 검사만 | 200, 한 행이라도 틀리면 전체 취소 후 400 + 행별 사유 |
+| GET /assets/export | 목록 필터 그대로 엑셀 내보내기 | 200 xlsx |
 | GET /me/assets | 내가 사용 중인 자산 (로그인한 누구나) | 200 |
 
 목록 요청은 `?page=0&size=20&sort=createdAt,desc` 형식이고, 응답에는 `content`, `page`, `size`, `totalElements`, `totalPages`가 들어갑니다.
@@ -192,7 +194,6 @@ erDiagram
 
 | 단계 | API |
 | --- | --- |
-| 4 | 엑셀 양식 `GET /assets/import/template`, 업로드 `POST /assets/import`, 내보내기 `GET /assets/export` |
 | 5 | 라이선스 `/licenses`, 만료 임박 `GET /licenses/expiring`, 좌석 배정·회수, `GET /me/licenses` |
 
 ## 진행 로드맵
@@ -202,8 +203,8 @@ erDiagram
 | 1 | 자산 CRUD, 목록 검색·페이징, 공통 에러 처리 | ✅ 완료 |
 | 2 | 부서·직원, 지급·회수 이력, 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 | ✅ 완료 |
 | 3 | Spring Security 세션 로그인, ADMIN·USER 권한, 초기 관리자 계정 | ✅ 완료 |
-| 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | ⏳ 다음 |
-| 5 | 소프트웨어 라이선스, 좌석 배정, 만료 임박 조회 | 예정 |
+| 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | ✅ 완료 |
+| 5 | 소프트웨어 라이선스, 좌석 배정, 만료 임박 조회 | ⏳ 다음 |
 | 6 | 운영: 서버 배포, 운영 프로필(`ddl-auto: validate`), DB 자동 백업·복구 테스트, 로그 확인, 계정 관리 절차 | 예정 |
 | 화면 | 관리자용 최소 CRUD 화면 | 예정 |
 
