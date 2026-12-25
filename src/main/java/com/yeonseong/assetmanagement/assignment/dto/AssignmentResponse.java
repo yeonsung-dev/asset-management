@@ -17,7 +17,8 @@ public record AssignmentResponse(
         String departmentName,
         LocalDateTime assignedAt,
         LocalDateTime returnedAt,
-        String note
+        String note,
+        String assignedBy
 ) {
     public static AssignmentResponse from(Assignment assignment) {
         Asset asset = assignment.getAsset();
@@ -33,7 +34,8 @@ public record AssignmentResponse(
                 employee.getDepartment().getName(),
                 assignment.getAssignedAt(),
                 assignment.getReturnedAt(),
-                assignment.getNote()
+                assignment.getNote(),
+                assignment.getAssignedBy() == null ? null : assignment.getAssignedBy().getLoginId()
         );
     }
 }

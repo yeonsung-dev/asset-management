@@ -1,6 +1,8 @@
 package com.yeonseong.assetmanagement.employee.service;
 
 import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
+import com.yeonseong.assetmanagement.auth.domain.UserAccount;
+import com.yeonseong.assetmanagement.auth.repository.UserAccountRepository;
 import com.yeonseong.assetmanagement.department.domain.Department;
 import com.yeonseong.assetmanagement.department.repository.DepartmentRepository;
 import com.yeonseong.assetmanagement.employee.domain.Employee;
@@ -29,6 +31,7 @@ public class EmployeeService {
     private final EmployeeRepository employeeRepository;
     private final DepartmentRepository departmentRepository;
     private final AssignmentRepository assignmentRepository;
+    private final UserAccountRepository userAccountRepository;
 
     @Transactional
     public EmployeeResponse create(EmployeeRequest request) {
@@ -93,6 +96,8 @@ public class EmployeeService {
         }
         // 5단계(라이선스)에서 사용 중인 라이선스 검사를 추가한다.
         employee.resign();
+        // 퇴사자가 계속 로그인하지 못하게 계정도 함께 잠근다. 로그인 중이었다면 다음 요청부터 401이다.
+        userAccountRepository.findByEmployeeId(id).ifPresent(UserAccount::disable);
         return EmployeeResponse.from(employee);
     }
 

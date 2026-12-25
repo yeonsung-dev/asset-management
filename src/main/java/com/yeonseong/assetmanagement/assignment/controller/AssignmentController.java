@@ -4,6 +4,7 @@ import com.yeonseong.assetmanagement.assignment.dto.AssignmentCreateRequest;
 import com.yeonseong.assetmanagement.assignment.dto.AssignmentResponse;
 import com.yeonseong.assetmanagement.assignment.dto.AssignmentReturnRequest;
 import com.yeonseong.assetmanagement.assignment.service.AssignmentService;
+import com.yeonseong.assetmanagement.auth.service.LoginUser;
 import com.yeonseong.assetmanagement.global.dto.PageResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.net.URI;
@@ -25,8 +27,9 @@ public class AssignmentController {
     // 지급 건 단건 조회 API가 없으므로 Location은 해당 자산의 이력 목록을 가리킨다.
     @PostMapping("/assets/{assetId}/assignments")
     public ResponseEntity<AssignmentResponse> assign(@PathVariable Long assetId,
-                                                     @Valid @RequestBody AssignmentCreateRequest request) {
-        AssignmentResponse response = assignmentService.assign(assetId, request);
+                                                     @Valid @RequestBody AssignmentCreateRequest request,
+                                                     @AuthenticationPrincipal LoginUser user) {
+        AssignmentResponse response = assignmentService.assign(assetId, request, user.getId());
         return ResponseEntity
                 .created(URI.create("/api/v1/assets/" + assetId + "/assignments"))
                 .body(response);

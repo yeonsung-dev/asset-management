@@ -1,0 +1,218 @@
+### 계정 등록과 일반 사용자 권한 확인용 요청
+### auth.http 0·3번(관리자 로그인)과 department.http 1번을 먼저 보낸다. 부서 id는 1로 가정한다.
+### 처음부터 다시 하려면 자산번호·사번·이메일·로그인 아이디를 새 값으로 바꾼다(중복이면 409).
+
+### ── 준비 (관리자) ──────────────────────────────────────────────
+
+### 0-1. 직원 등록 → 201
+POST http://localhost:8080/api/v1/employees
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "empNo": "E2026301",
+  "name": "정사용",
+  "email": "jung@example.com",
+  "departmentId": 1
+}
+
+> {% if (response.status === 201) client.global.set("accountEmployeeId", response.body.id); %}
+
+### 0-2. 자산 등록 → 201
+POST http://localhost:8080/api/v1/assets
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "assetTag": "HW-MINE-01",
+  "category": "LAPTOP",
+  "modelName": "gram 16"
+}
+
+> {% if (response.status === 201) client.global.set("myAssetId", response.body.id); %}
+
+### 0-3. 자산 지급 → 201, assignedBy에 관리자 아이디
+POST http://localhost:8080/api/v1/assets/{{myAssetId}}/assignments
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "employeeId": {{accountEmployeeId}}
+}
+
+> {% if (response.status === 201) client.global.set("myAssignmentId", response.body.id); %}
+
+### ── 계정 등록 (관리자) ─────────────────────────────────────────
+
+### 1. 계정 등록 성공 → 201 (응답에 비밀번호·해시 없음)
+POST http://localhost:8080/api/v1/user-accounts
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "jung.user",
+  "password": "test-pass1!",
+  "role": "USER",
+  "employeeId": {{accountEmployeeId}}
+}
+
+### 2. 아이디 중복 → 409 DUPLICATE_LOGIN_ID
+POST http://localhost:8080/api/v1/user-accounts
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "jung.user",
+  "password": "test-pass1!",
+  "role": "USER"
+}
+
+### 3. 이미 계정이 있는 직원 → 409 EMPLOYEE_ACCOUNT_EXISTS
+POST http://localhost:8080/api/v1/user-accounts
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "jung.second",
+  "password": "test-pass1!",
+  "role": "USER",
+  "employeeId": {{accountEmployeeId}}
+}
+
+### 4. 짧은 비밀번호 → 400 INVALID_INPUT
+POST http://localhost:8080/api/v1/user-accounts
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "jung.short",
+  "password": "1234",
+  "role": "USER"
+}
+
+### 5. 없는 직원 → 404 EMPLOYEE_NOT_FOUND
+POST http://localhost:8080/api/v1/user-accounts
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "jung.none",
+  "password": "test-pass1!",
+  "role": "USER",
+  "employeeId": 999999
+}
+
+### ── 일반 사용자로 바꿔 로그인 ──────────────────────────────────
+
+### 6. 로그아웃 → 204
+POST http://localhost:8080/api/v1/auth/logout
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 7. 로그아웃 후 내 정보 → 401 (새 CSRF 토큰을 받는다)
+GET http://localhost:8080/api/v1/auth/me
+
+> {%
+    // 응답 쿠키의 XSRF-TOKEN 값을 변수에 담는다. 비어 있는 값(삭제용 쿠키)은 건너뛴다.
+    var cookies = response.headers.valuesOf("Set-Cookie");
+    for (var i = 0; i < cookies.length; i++) {
+        var match = /^XSRF-TOKEN=([^;]+)/.exec(cookies[i]);
+        if (match) client.global.set("csrfToken", match[1]);
+    }
+%}
+
+### 8. 일반 사용자 로그인 → 200, role USER
+POST http://localhost:8080/api/v1/auth/login
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "jung.user",
+  "password": "test-pass1!"
+}
+
+> {%
+    // 응답 쿠키의 XSRF-TOKEN 값을 변수에 담는다. 비어 있는 값(삭제용 쿠키)은 건너뛴다.
+    var cookies = response.headers.valuesOf("Set-Cookie");
+    for (var i = 0; i < cookies.length; i++) {
+        var match = /^XSRF-TOKEN=([^;]+)/.exec(cookies[i]);
+        if (match) client.global.set("csrfToken", match[1]);
+    }
+%}
+
+### 9. 내 자산 → 200, HW-MINE-01 한 건 (구매가·메모는 없음)
+GET http://localhost:8080/api/v1/me/assets
+
+### 10. 자산 목록 → 403 ACCESS_DENIED
+GET http://localhost:8080/api/v1/assets
+
+### 11. 자산 삭제 시도 → 403 ACCESS_DENIED
+DELETE http://localhost:8080/api/v1/assets/{{myAssetId}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 12. 계정 등록 시도 → 403 ACCESS_DENIED
+POST http://localhost:8080/api/v1/user-accounts
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "jung.hack",
+  "password": "test-pass1!",
+  "role": "USER"
+}
+
+### ── 관리자로 되돌리기 ──────────────────────────────────────────
+
+### 13. 로그아웃 → 204
+POST http://localhost:8080/api/v1/auth/logout
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 14. 새 CSRF 토큰 받기 → 401
+GET http://localhost:8080/api/v1/auth/me
+
+> {%
+    // 응답 쿠키의 XSRF-TOKEN 값을 변수에 담는다. 비어 있는 값(삭제용 쿠키)은 건너뛴다.
+    var cookies = response.headers.valuesOf("Set-Cookie");
+    for (var i = 0; i < cookies.length; i++) {
+        var match = /^XSRF-TOKEN=([^;]+)/.exec(cookies[i]);
+        if (match) client.global.set("csrfToken", match[1]);
+    }
+%}
+
+### 15. 관리자 로그인 → 200
+POST http://localhost:8080/api/v1/auth/login
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "{{adminLoginId}}",
+  "password": "{{adminPassword}}"
+}
+
+> {%
+    // 응답 쿠키의 XSRF-TOKEN 값을 변수에 담는다. 비어 있는 값(삭제용 쿠키)은 건너뛴다.
+    var cookies = response.headers.valuesOf("Set-Cookie");
+    for (var i = 0; i < cookies.length; i++) {
+        var match = /^XSRF-TOKEN=([^;]+)/.exec(cookies[i]);
+        if (match) client.global.set("csrfToken", match[1]);
+    }
+%}
+
+### ── 퇴사하면 계정도 잠김 (관리자) ──────────────────────────────
+
+### 16. 자산 회수 → 200
+PATCH http://localhost:8080/api/v1/assignments/{{myAssignmentId}}/return
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 17. 퇴사 처리 → 200, status RESIGNED
+PATCH http://localhost:8080/api/v1/employees/{{accountEmployeeId}}/resign
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 18. 퇴사한 직원의 로그인 → 401 LOGIN_FAILED (콘솔 로그의 이유는 DisabledException)
+POST http://localhost:8080/api/v1/auth/login
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "jung.user",
+  "password": "test-pass1!"
+}

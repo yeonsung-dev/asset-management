@@ -20,3 +20,18 @@ spring:
     show-sql: true
     #jpa는 DB를 다루는 방식에 대한 설정 ddl-auto: update는 앞으로 만들 자바 엔티티 클래스를 보고 테이블을 자동으로 만들거나 고쳐줌
     #show-sql: true는 스프링이 DB에 날리는 SQL을 콘솔에 보여줍니다. 공부할 때 이게 정말 중요. java 코드 한 줄이 실제 어떤 SQL로 바뀌는지 보임
+
+server:
+  servlet:
+    session:
+      timeout: 30m
+      #30분 동안 요청이 없으면 자동 로그아웃
+      cookie:
+        same-site: lax
+        #다른 사이트에서 보낸 변경 요청에는 세션 쿠키를 붙이지 않게 함 (CSRF 방어를 한 겹 더)
+
+app:
+  initial-admin:
+    login-id: ${ADMIN_LOGIN_ID:}
+    password: ${ADMIN_PASSWORD:}
+    #관리자 계정이 하나도 없을 때만 이 값으로 첫 관리자를 만듦. 콜론 뒤가 비어 있어서 .env에 없으면 빈 값

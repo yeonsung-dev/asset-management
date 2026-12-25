@@ -12,6 +12,13 @@ public enum ErrorCode {
     DATA_INTEGRITY_VIOLATION(HttpStatus.CONFLICT, "이미 등록된 값과 중복되었거나 연관된 데이터가 있어 처리할 수 없습니다."),
     CONCURRENT_MODIFICATION(HttpStatus.CONFLICT, "다른 요청이 먼저 변경했습니다. 다시 조회한 뒤 시도하세요."),
 
+    LOGIN_REQUIRED(HttpStatus.UNAUTHORIZED, "로그인이 필요합니다."),
+    LOGIN_FAILED(HttpStatus.UNAUTHORIZED, "아이디 또는 비밀번호가 올바르지 않습니다."),
+    ACCESS_DENIED(HttpStatus.FORBIDDEN, "권한이 없습니다."),
+    CSRF_TOKEN_INVALID(HttpStatus.FORBIDDEN, "보안 토큰이 없거나 올바르지 않습니다. 새로고침한 뒤 다시 시도하세요."),
+    DUPLICATE_LOGIN_ID(HttpStatus.CONFLICT, "이미 사용 중인 아이디입니다."),
+    EMPLOYEE_ACCOUNT_EXISTS(HttpStatus.CONFLICT, "이미 계정이 있는 직원입니다."),
+
     ASSET_NOT_FOUND(HttpStatus.NOT_FOUND, "자산을 찾을 수 없습니다."),
     DUPLICATE_ASSET_TAG(HttpStatus.CONFLICT, "이미 등록된 자산번호입니다."),
     DUPLICATE_SERIAL_NO(HttpStatus.CONFLICT, "이미 등록된 시리얼 번호입니다."),

@@ -37,3 +37,6 @@ out/
 .vscode/
 .env
 .DS_Store
+
+### IntelliJ HTTP Client 비밀값 ###
+http-client.private.env.json

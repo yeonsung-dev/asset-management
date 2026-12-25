@@ -1,7 +1,9 @@
 ### ── 등록 (POST) ────────────────────────────────────────────────
+### auth.http 0·3번(관리자 로그인)을 먼저 보낸다. 안 하면 401 또는 403이 나온다.
 
 ### 1. 자산 등록 성공 → 201 + Location 헤더
 POST http://localhost:8080/api/v1/assets
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -18,6 +20,7 @@ Content-Type: application/json
 
 ### 2. 시리얼 없이 등록 (선택값 생략) → 201
 POST http://localhost:8080/api/v1/assets
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -31,6 +34,7 @@ Content-Type: application/json
 
 ### 3. 자산번호 중복 → 409 DUPLICATE_ASSET_TAG
 POST http://localhost:8080/api/v1/assets
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -41,6 +45,7 @@ Content-Type: application/json
 
 ### 4. 필수값(assetTag) 누락 → 400 INVALID_INPUT + errors 배열
 POST http://localhost:8080/api/v1/assets
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -51,6 +56,7 @@ Content-Type: application/json
 
 ### 5. 없는 분류값 → 400 INVALID_INPUT
 POST http://localhost:8080/api/v1/assets
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -88,6 +94,7 @@ GET http://localhost:8080/api/v1/assets?status=IN_STOCK&category=LAPTOP&keyword=
 
 ### 13. 자산 수정 성공 → 200
 PUT http://localhost:8080/api/v1/assets/1
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -104,6 +111,7 @@ Content-Type: application/json
 
 ### 14. 없는 자산 수정 → 404
 PUT http://localhost:8080/api/v1/assets/9999
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -116,6 +124,7 @@ Content-Type: application/json
 
 ### 15. REPAIR 로 변경 → 200
 PATCH http://localhost:8080/api/v1/assets/1/status
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -124,6 +133,7 @@ Content-Type: application/json
 
 ### 16. IN_STOCK 으로 복구 → 200
 PATCH http://localhost:8080/api/v1/assets/1/status
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -132,6 +142,7 @@ Content-Type: application/json
 
 ### 17. IN_USE 로 직접 변경 시도 → 400 ASSET_STATUS_CHANGE_NOT_ALLOWED (IN_USE는 지급으로만 설정)
 PATCH http://localhost:8080/api/v1/assets/1/status
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -140,6 +151,7 @@ Content-Type: application/json
 
 ### 18. DISPOSED 처리 (폐기) → 200
 PATCH http://localhost:8080/api/v1/assets/1/status
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -150,6 +162,8 @@ Content-Type: application/json
 
 ### 19. 이력 없는 IN_STOCK 자산 삭제 → 204
 DELETE http://localhost:8080/api/v1/assets/2
+X-XSRF-TOKEN: {{csrfToken}}
 
 ### 20. IN_STOCK이 아닌 자산 삭제 시도 → 409 ASSET_HAS_HISTORY
 DELETE http://localhost:8080/api/v1/assets/1
+X-XSRF-TOKEN: {{csrfToken}}

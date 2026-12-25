@@ -21,13 +21,13 @@
 | 구분 | 사용 기술 | 버전 |
 | --- | --- | --- |
 | 언어 | Java | 25 |
-| 프레임워크 | Spring Boot (Web MVC, Data JPA, Validation) | 4.1.1 |
+| 프레임워크 | Spring Boot (Web MVC, Data JPA, Validation, Security) | 4.1.1 |
 | 빌드 | Gradle (Groovy DSL) | 9.7.1 |
 | DB | MySQL (Docker Compose로 실행) | 8.4 |
 | 기타 | Lombok | Spring Boot 관리 버전 |
 | 개발 도구 | IntelliJ, DBeaver, Apple Silicon Mac | - |
 
-추가 예정: Spring Security(3단계), Apache POI(4단계)
+추가 예정: Apache POI(4단계)
 
 ## 실행 방법
 
@@ -39,9 +39,12 @@
 MYSQL_ROOT_PASSWORD=루트_비밀번호
 MYSQL_USER=asset_user
 MYSQL_PASSWORD=앱_계정_비밀번호
+ADMIN_LOGIN_ID=첫_관리자_아이디
+ADMIN_PASSWORD=첫_관리자_비밀번호
 ```
 
 - `docker-compose.yml`은 이 값으로 MySQL 계정을 만들고, `application.yml`은 `spring.config.import`로 같은 파일을 읽어 DB에 접속합니다.
+- `ADMIN_*`은 관리자 계정이 하나도 없을 때 첫 관리자를 만드는 데만 쓰입니다. 비밀번호는 영문·숫자·기호 8~64자입니다.
 - 그래서 비밀번호가 코드나 설정 파일에 직접 적히지 않습니다.
 
 ### 2. DB 실행
@@ -60,7 +63,7 @@ docker compose ps        # STATUS가 Up인지 확인
 ```
 
 - 개발 환경은 `ddl-auto: update`라서 첫 실행 때 테이블이 자동으로 생성됩니다.
-- 앱은 `http://localhost:8080`에서 뜹니다. `http/` 폴더의 `.http` 파일로 API를 직접 호출해 볼 수 있습니다.
+- 앱은 `http://localhost:8080`에서 뜹니다. `http/` 폴더의 `.http` 파일로 API를 직접 호출해 볼 수 있습니다. 로그인이 필요하므로 `http/auth.http`를 먼저 보냅니다.
 
 ### 4. 테스트
 
@@ -70,7 +73,7 @@ docker compose ps        # STATUS가 Up인지 확인
 
 ## ERD
 
-전체 설계 기준입니다. 현재 DB에는 `asset`, `department`, `employee`, `assignment` 테이블이 있고, 나머지는 단계별로 추가됩니다. `assignment.assigned_by`는 `user_account`와 함께 3단계에 추가합니다.
+전체 설계 기준입니다. 현재 DB에는 `asset`, `department`, `employee`, `assignment`, `user_account` 테이블이 있고, 라이선스 테이블은 5단계에 추가됩니다.
 
 ```mermaid
 erDiagram
@@ -153,9 +156,11 @@ erDiagram
 
 ## API 요약
 
-모든 경로는 `/api/v1` 아래에 있습니다.
+모든 경로는 `/api/v1` 아래에 있습니다. `/auth`와 `/me`를 뺀 모든 API는 관리자(ADMIN) 전용입니다. 미로그인은 401, 권한 없음은 403입니다.
 
-### 구현 완료 (1·2단계)
+인증은 세션 방식(`JSESSIONID` 쿠키)입니다. 변경 요청(POST·PUT·PATCH·DELETE)은 `XSRF-TOKEN` 쿠키 값을 `X-XSRF-TOKEN` 헤더로 함께 보내야 합니다.
+
+### 구현 완료 (1~3단계)
 
 | 메서드 · 경로 | 설명 | 주요 응답 |
 | --- | --- | --- |
@@ -167,10 +172,13 @@ erDiagram
 | DELETE /assets/{id} | 이력 없는 IN_STOCK 자산만 삭제 | 204, 아니면 409 |
 | GET·POST /departments, PUT·DELETE /departments/{id} | 부서 관리 | 코드 중복 409, 소속 직원 있으면 삭제 409 |
 | GET·POST /employees, GET·PUT /employees/{id} | 직원 관리. 필터 `departmentId`, `status`, `keyword` | 사번·이메일 중복 409 |
-| PATCH /employees/{id}/resign | 퇴사 처리 | 200, 사용 중 자산 있으면 409 |
+| PATCH /employees/{id}/resign | 퇴사 처리. 로그인 계정도 함께 잠금 | 200, 사용 중 자산 있으면 409 |
 | POST /assets/{id}/assignments | 지급 | 201, 사용 중·재고 아님·퇴사 직원 409 |
 | PATCH /assignments/{id}/return | 회수 | 200, 이미 회수했으면 409 |
 | GET /assets/{id}/assignments, GET /employees/{id}/assignments | 지급 이력. `?active=true`면 사용 중만 | 200, 없으면 404 |
+| POST /auth/login, POST /auth/logout, GET /auth/me | 로그인, 로그아웃, 내 정보 | 200·204, 로그인 실패 401 |
+| POST /user-accounts | 계정 등록 | 201, 아이디 중복·이미 계정 있는 직원 409 |
+| GET /me/assets | 내가 사용 중인 자산 (로그인한 누구나) | 200 |
 
 목록 요청은 `?page=0&size=20&sort=createdAt,desc` 형식이고, 응답에는 `content`, `page`, `size`, `totalElements`, `totalPages`가 들어갑니다.
 
@@ -184,7 +192,6 @@ erDiagram
 
 | 단계 | API |
 | --- | --- |
-| 3 | 로그인 `POST /auth/login`·`/auth/logout`, `GET /auth/me`, `GET /me/assets` |
 | 4 | 엑셀 양식 `GET /assets/import/template`, 업로드 `POST /assets/import`, 내보내기 `GET /assets/export` |
 | 5 | 라이선스 `/licenses`, 만료 임박 `GET /licenses/expiring`, 좌석 배정·회수, `GET /me/licenses` |
 
@@ -194,8 +201,8 @@ erDiagram
 | --- | --- | --- |
 | 1 | 자산 CRUD, 목록 검색·페이징, 공통 에러 처리 | ✅ 완료 |
 | 2 | 부서·직원, 지급·회수 이력, 동시 지급 방지(`@Version`), 자산 상태 전이 규칙 | ✅ 완료 |
-| 3 | Spring Security 세션 로그인, ADMIN·USER 권한, 초기 관리자 계정 | ⏳ 다음 |
-| 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | 예정 |
+| 3 | Spring Security 세션 로그인, ADMIN·USER 권한, 초기 관리자 계정 | ✅ 완료 |
+| 4 | 엑셀 양식·업로드·내보내기 (dryRun, 전체 롤백, 행별 실패 사유) | ⏳ 다음 |
 | 5 | 소프트웨어 라이선스, 좌석 배정, 만료 임박 조회 | 예정 |
 | 6 | 운영: 서버 배포, 운영 프로필(`ddl-auto: validate`), DB 자동 백업·복구 테스트, 로그 확인, 계정 관리 절차 | 예정 |
 | 화면 | 관리자용 최소 CRUD 화면 | 예정 |
@@ -221,3 +228,9 @@ erDiagram
 - **문제**: 같은 자산에 지급 요청 2개를 동시에 보내면 한쪽은 201, 다른 쪽은 409가 아니라 500으로 응답했다(임시 DB에서 40회 중 40회 재현).
 - **원인**: 두 요청이 이력을 INSERT할 때 FK 검사가 자산 행에 공유 잠금을 걸고, 이어서 둘 다 그 행을 UPDATE하려다 서로를 기다리는 데드락이 났다. 또 `version` 검사가 없어서, 타이밍에 따라서는 이중 지급도 가능한 구조였다.
 - **해결**: asset에 `@Version`을 추가하고, 자산 UPDATE를 이력 INSERT보다 먼저 보내도록 순서를 바꿨다. 늦은 쪽은 version이 달라 UPDATE가 0건이 되고 409 `ASSET_ALREADY_ASSIGNED`를 받는다. 같은 시험에서 40회 모두 201 하나, 409 하나였고 데드락은 0건이었다.
+
+### 로그인 직후 변경 요청이 403 CSRF_TOKEN_INVALID로 실패함
+
+- **문제**: IntelliJ HTTP Client로 로그인한 뒤 보낸 등록·수정 요청이 모두 403으로 거부됐다.
+- **원인**: 로그인할 때 Spring Security 기본 전략이 `XSRF-TOKEN` 쿠키를 삭제용과 새 값으로 한 응답에 두 번 보냈고, HTTP Client가 새 토큰까지 지웠다.
+- **해결**: 로그인할 때 새 토큰 쿠키만 한 번 보내도록 바꾸고, 쿠키가 한 번만 내려가는지 테스트를 추가했다.

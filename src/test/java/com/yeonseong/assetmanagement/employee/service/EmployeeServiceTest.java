@@ -1,6 +1,9 @@
 package com.yeonseong.assetmanagement.employee.service;
 
 import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
+import com.yeonseong.assetmanagement.auth.domain.Role;
+import com.yeonseong.assetmanagement.auth.domain.UserAccount;
+import com.yeonseong.assetmanagement.auth.repository.UserAccountRepository;
 import com.yeonseong.assetmanagement.department.domain.Department;
 import com.yeonseong.assetmanagement.department.repository.DepartmentRepository;
 import com.yeonseong.assetmanagement.employee.domain.Employee;
@@ -40,6 +43,9 @@ class EmployeeServiceTest {
 
     @Mock
     private AssignmentRepository assignmentRepository;
+
+    @Mock
+    private UserAccountRepository userAccountRepository;
 
     private final Department department = Department.builder().code("IT01").name("IT운영팀").build();
 
@@ -127,6 +133,18 @@ class EmployeeServiceTest {
     }
 
     @Test
+    @DisplayName("퇴사 처리하면 연결된 로그인 계정도 잠김")
+    void resign_disablesAccount() {
+        UserAccount account = UserAccount.builder().loginId("hong").passwordHash("hash").role(Role.ADMIN).build();
+        given(employeeRepository.findById(1L)).willReturn(Optional.of(employee()));
+        given(userAccountRepository.findByEmployeeId(1L)).willReturn(Optional.of(account));
+
+        employeeService.resign(1L);
+
+        assertThat(account.isEnabled()).isFalse();
+    }
+
+    @Test
     @DisplayName("사용 중인 자산이 있으면 퇴사 처리 시 EMPLOYEE_HAS_ACTIVE_ASSETS 예외")
     void resign_hasActiveAssets() {
         Employee employee = employee();
@@ -138,6 +156,7 @@ class EmployeeServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.EMPLOYEE_HAS_ACTIVE_ASSETS);
         assertThat(employee.isResigned()).isFalse();
+        verify(userAccountRepository, never()).findByEmployeeId(any());
     }
 
     @Test

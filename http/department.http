@@ -1,10 +1,12 @@
 ### 부서 API 확인용 요청
+### auth.http 0·3번(관리자 로그인)을 먼저 보낸다. 안 하면 401 또는 403이 나온다.
 ### 실행 순서대로 보내면 된다. id는 빈 DB 기준(1, 2...)이므로 다르면 맞춰서 바꾼다.
 
 ### ── 등록 (POST) ────────────────────────────────────────────────
 
 ### 1. 부서 등록 성공 → 201 + Location 헤더
 POST http://localhost:8080/api/v1/departments
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -14,6 +16,7 @@ Content-Type: application/json
 
 ### 2. 두 번째 부서 등록 → 201 (삭제 확인용, 직원 없이 둔다)
 POST http://localhost:8080/api/v1/departments
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -23,6 +26,7 @@ Content-Type: application/json
 
 ### 3. 부서 코드 중복 → 409 DUPLICATE_DEPARTMENT_CODE
 POST http://localhost:8080/api/v1/departments
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -32,6 +36,7 @@ Content-Type: application/json
 
 ### 4. 필수값 누락 → 400 INVALID_INPUT + errors 배열(code, name)
 POST http://localhost:8080/api/v1/departments
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -51,6 +56,7 @@ GET http://localhost:8080/api/v1/departments?sort=code,asc
 
 ### 7. 부서명 수정 성공 → 200
 PUT http://localhost:8080/api/v1/departments/1
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -60,6 +66,7 @@ Content-Type: application/json
 
 ### 8. 다른 부서의 코드로 수정 → 409 DUPLICATE_DEPARTMENT_CODE
 PUT http://localhost:8080/api/v1/departments/2
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -69,6 +76,7 @@ Content-Type: application/json
 
 ### 9. 없는 부서 수정 → 404 DEPARTMENT_NOT_FOUND
 PUT http://localhost:8080/api/v1/departments/999
+X-XSRF-TOKEN: {{csrfToken}}
 Content-Type: application/json
 
 {
@@ -81,9 +89,12 @@ Content-Type: application/json
 ### 10. 소속 직원이 있는 부서 삭제 → 409 DEPARTMENT_HAS_EMPLOYEES
 ### (먼저 employee.http 1번으로 1번 부서에 직원을 등록한 뒤 보낸다)
 DELETE http://localhost:8080/api/v1/departments/1
+X-XSRF-TOKEN: {{csrfToken}}
 
 ### 11. 직원 없는 부서 삭제 → 204
 DELETE http://localhost:8080/api/v1/departments/2
+X-XSRF-TOKEN: {{csrfToken}}
 
 ### 12. 없는 부서 삭제 → 404 DEPARTMENT_NOT_FOUND
 DELETE http://localhost:8080/api/v1/departments/999
+X-XSRF-TOKEN: {{csrfToken}}

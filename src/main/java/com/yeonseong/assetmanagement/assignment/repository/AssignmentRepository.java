@@ -21,15 +21,15 @@ public interface AssignmentRepository extends JpaRepository<Assignment, Long> {
     Optional<Assignment> findFirstByAssetIdAndReturnedAtIsNullOrderByAssignedAtDesc(Long assetId);
 
     // 이력 응답에 자산·직원·부서 정보를 넣으므로 JOIN 한 번으로 가져온다(N+1 방지).
-    @EntityGraph(attributePaths = {"asset", "employee", "employee.department"})
+    @EntityGraph(attributePaths = {"asset", "employee", "employee.department", "assignedBy"})
     Page<Assignment> findByAssetId(Long assetId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"asset", "employee", "employee.department"})
+    @EntityGraph(attributePaths = {"asset", "employee", "employee.department", "assignedBy"})
     Page<Assignment> findByAssetIdAndReturnedAtIsNull(Long assetId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"asset", "employee", "employee.department"})
+    @EntityGraph(attributePaths = {"asset", "employee", "employee.department", "assignedBy"})
     Page<Assignment> findByEmployeeId(Long employeeId, Pageable pageable);
 
-    @EntityGraph(attributePaths = {"asset", "employee", "employee.department"})
+    @EntityGraph(attributePaths = {"asset", "employee", "employee.department", "assignedBy"})
     Page<Assignment> findByEmployeeIdAndReturnedAtIsNull(Long employeeId, Pageable pageable);
 }

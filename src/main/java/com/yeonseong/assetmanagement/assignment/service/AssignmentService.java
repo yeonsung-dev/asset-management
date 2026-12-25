@@ -6,7 +6,9 @@ import com.yeonseong.assetmanagement.asset.repository.AssetRepository;
 import com.yeonseong.assetmanagement.assignment.domain.Assignment;
 import com.yeonseong.assetmanagement.assignment.dto.AssignmentCreateRequest;
 import com.yeonseong.assetmanagement.assignment.dto.AssignmentResponse;
+import com.yeonseong.assetmanagement.assignment.dto.MyAssetResponse;
 import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
+import com.yeonseong.assetmanagement.auth.repository.UserAccountRepository;
 import com.yeonseong.assetmanagement.employee.domain.Employee;
 import com.yeonseong.assetmanagement.employee.repository.EmployeeRepository;
 import com.yeonseong.assetmanagement.global.dto.PageResponse;
@@ -29,10 +31,11 @@ public class AssignmentService {
     private final AssignmentRepository assignmentRepository;
     private final AssetRepository assetRepository;
     private final EmployeeRepository employeeRepository;
+    private final UserAccountRepository userAccountRepository;
 
     // 이력 저장과 자산 상태 변경은 한 트랜잭션이다. 하나라도 실패하면 둘 다 취소된다.
     @Transactional
-    public AssignmentResponse assign(Long assetId, AssignmentCreateRequest request) {
+    public AssignmentResponse assign(Long assetId, AssignmentCreateRequest request, Long adminAccountId) {
         Asset asset = assetRepository.findById(assetId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.ASSET_NOT_FOUND));
         Employee employee = employeeRepository.findById(request.employeeId())
@@ -54,6 +57,7 @@ public class AssignmentService {
         Assignment assignment = assignmentRepository.save(Assignment.builder()
                 .asset(asset)
                 .employee(employee)
+                .assignedBy(userAccountRepository.getReferenceById(adminAccountId))
                 .assignedAt(LocalDateTime.now())
                 .note(request.normalizedNote())
                 .build());
@@ -103,5 +107,13 @@ public class AssignmentService {
                 ? assignmentRepository.findByEmployeeIdAndReturnedAtIsNull(employeeId, pageable)
                 : assignmentRepository.findByEmployeeId(employeeId, pageable);
         return PageResponse.from(page.map(AssignmentResponse::from));
+    }
+
+    // 지금 사용 중인 자산만 보여 준다. 직원과 연결되지 않은 계정은 받은 자산이 있을 수 없다.
+    public PageResponse<MyAssetResponse> listMyAssets(Long employeeId, Pageable pageable) {
+        Page<Assignment> page = employeeId == null
+                ? Page.empty(pageable)
+                : assignmentRepository.findByEmployeeIdAndReturnedAtIsNull(employeeId, pageable);
+        return PageResponse.from(page.map(MyAssetResponse::from));
     }
 }

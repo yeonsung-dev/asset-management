@@ -8,6 +8,9 @@ import com.yeonseong.assetmanagement.assignment.domain.Assignment;
 import com.yeonseong.assetmanagement.assignment.dto.AssignmentCreateRequest;
 import com.yeonseong.assetmanagement.assignment.dto.AssignmentResponse;
 import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
+import com.yeonseong.assetmanagement.auth.domain.Role;
+import com.yeonseong.assetmanagement.auth.domain.UserAccount;
+import com.yeonseong.assetmanagement.auth.repository.UserAccountRepository;
 import com.yeonseong.assetmanagement.department.domain.Department;
 import com.yeonseong.assetmanagement.employee.domain.Employee;
 import com.yeonseong.assetmanagement.employee.repository.EmployeeRepository;
@@ -51,6 +54,9 @@ class AssignmentServiceTest {
     @Mock
     private EmployeeRepository employeeRepository;
 
+    @Mock
+    private UserAccountRepository userAccountRepository;
+
     private final Asset asset = Asset.builder()
             .assetTag("HW-001").category(AssetCategory.LAPTOP).modelName("gram 16").build();
     private final Employee employee = Employee.builder()
@@ -80,14 +86,17 @@ class AssignmentServiceTest {
     @DisplayName("지급 성공 - 이력이 생기고 자산 상태가 IN_USE로 바뀜")
     void assign_success() {
         givenAssetAndEmployee();
+        given(userAccountRepository.getReferenceById(7L)).willReturn(
+                UserAccount.builder().loginId("admin").passwordHash("hash").role(Role.ADMIN).build());
         given(assignmentRepository.save(any(Assignment.class))).willAnswer(inv -> inv.getArgument(0));
 
-        AssignmentResponse response = assignmentService.assign(1L, request);
+        AssignmentResponse response = assignmentService.assign(1L, request, 7L);
 
         assertThat(asset.getStatus()).isEqualTo(AssetStatus.IN_USE);
         assertThat(response.empNo()).isEqualTo("E2026001");
         assertThat(response.assignedAt()).isNotNull();
         assertThat(response.returnedAt()).isNull();
+        assertThat(response.assignedBy()).isEqualTo("admin");
     }
 
     @Test
@@ -96,7 +105,7 @@ class AssignmentServiceTest {
         asset.changeStatus(AssetStatus.IN_USE);
         givenAssetAndEmployee();
 
-        assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.ASSET_ALREADY_ASSIGNED);
+        assertErrorCode(() -> assignmentService.assign(1L, request, 7L), ErrorCode.ASSET_ALREADY_ASSIGNED);
         verify(assignmentRepository, never()).save(any());
     }
 
@@ -106,7 +115,7 @@ class AssignmentServiceTest {
         givenAssetAndEmployee();
         given(assignmentRepository.existsByAssetIdAndReturnedAtIsNull(1L)).willReturn(true);
 
-        assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.ASSET_ALREADY_ASSIGNED);
+        assertErrorCode(() -> assignmentService.assign(1L, request, 7L), ErrorCode.ASSET_ALREADY_ASSIGNED);
         verify(assignmentRepository, never()).save(any());
     }
 
@@ -116,7 +125,7 @@ class AssignmentServiceTest {
         givenAssetAndEmployee();
         willThrow(new OptimisticLockingFailureException("version 불일치")).given(assetRepository).flush();
 
-        assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.ASSET_ALREADY_ASSIGNED);
+        assertErrorCode(() -> assignmentService.assign(1L, request, 7L), ErrorCode.ASSET_ALREADY_ASSIGNED);
         verify(assignmentRepository, never()).save(any());
     }
 
@@ -127,7 +136,7 @@ class AssignmentServiceTest {
         asset.changeStatus(status);
         givenAssetAndEmployee();
 
-        assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.ASSET_NOT_AVAILABLE);
+        assertErrorCode(() -> assignmentService.assign(1L, request, 7L), ErrorCode.ASSET_NOT_AVAILABLE);
     }
 
     @Test
@@ -136,7 +145,7 @@ class AssignmentServiceTest {
         employee.resign();
         givenAssetAndEmployee();
 
-        assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.EMPLOYEE_RESIGNED);
+        assertErrorCode(() -> assignmentService.assign(1L, request, 7L), ErrorCode.EMPLOYEE_RESIGNED);
         assertThat(asset.getStatus()).isEqualTo(AssetStatus.IN_STOCK);
     }
 
@@ -145,7 +154,7 @@ class AssignmentServiceTest {
     void assign_assetNotFound() {
         given(assetRepository.findById(1L)).willReturn(Optional.empty());
 
-        assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.ASSET_NOT_FOUND);
+        assertErrorCode(() -> assignmentService.assign(1L, request, 7L), ErrorCode.ASSET_NOT_FOUND);
     }
 
     @Test
@@ -154,7 +163,7 @@ class AssignmentServiceTest {
         given(assetRepository.findById(1L)).willReturn(Optional.of(asset));
         given(employeeRepository.findById(1L)).willReturn(Optional.empty());
 
-        assertErrorCode(() -> assignmentService.assign(1L, request), ErrorCode.EMPLOYEE_NOT_FOUND);
+        assertErrorCode(() -> assignmentService.assign(1L, request, 7L), ErrorCode.EMPLOYEE_NOT_FOUND);
     }
 
     @Test
@@ -193,6 +202,12 @@ class AssignmentServiceTest {
         given(assignmentRepository.findById(999L)).willReturn(Optional.empty());
 
         assertErrorCode(() -> assignmentService.returnAsset(999L, null), ErrorCode.ASSIGNMENT_NOT_FOUND);
+    }
+
+    @Test
+    @DisplayName("직원과 연결되지 않은 계정의 내 자산은 빈 목록")
+    void listMyAssets_withoutEmployee() {
+        assertThat(assignmentService.listMyAssets(null, PageRequest.of(0, 20)).content()).isEmpty();
     }
 
     @Test

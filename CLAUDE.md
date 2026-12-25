@@ -165,11 +165,12 @@ com.yeonseong.assetmanagement
 | 1 | DELETE /assets/{id} | ADMIN | 이력 없는 IN_STOCK만 삭제, 아니면 409 |
 | 2 | GET·POST /departments, PUT·DELETE /departments/{id} | ADMIN | 소속 직원 있으면 삭제 409 |
 | 2 | GET·POST /employees, GET·PUT /employees/{id} | ADMIN | 목록 필터 departmentId, status, keyword |
-| 2 | PATCH /employees/{id}/resign | ADMIN | 사용 중 자산·라이선스 있으면 409 |
+| 2 | PATCH /employees/{id}/resign | ADMIN | 사용 중 자산·라이선스 있으면 409. 로그인 계정도 함께 잠금(3단계) |
 | 2 | POST /assets/{id}/assignments | ADMIN | 지급. IN_STOCK만, 이미 사용 중이면 409 ASSET_ALREADY_ASSIGNED |
 | 2 | PATCH /assignments/{id}/return | ADMIN | 회수 |
 | 2 | GET /assets/{id}/assignments, GET /employees/{id}/assignments | ADMIN | 이력 조회 (`?active=true`) |
 | 3 | POST /auth/login, POST /auth/logout, GET /auth/me | 누구나·로그인 | 세션 기반 인증 |
+| 3 | POST /user-accounts | ADMIN | 계정 등록. login_id 중복·이미 계정 있는 직원이면 409 |
 | 3 | GET /me/assets | 로그인 | 내게 지급된 자산 |
 | 4 | GET /assets/import/template | ADMIN | 업로드 양식 xlsx |
 | 4 | POST /assets/import | ADMIN | asset_tag 기준 upsert, `?dryRun=true`, 한 행이라도 실패하면 전체 롤백, 행별 실패 사유 반환 |
