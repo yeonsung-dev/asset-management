@@ -45,7 +45,20 @@ public enum ErrorCode {
     ASSET_ALREADY_ASSIGNED(HttpStatus.CONFLICT, "이미 사용 중인 자산입니다."),
     ASSET_NOT_AVAILABLE(HttpStatus.CONFLICT, "재고(IN_STOCK) 상태인 자산만 지급할 수 있습니다."),
     ASSIGNMENT_ALREADY_RETURNED(HttpStatus.CONFLICT, "이미 회수된 지급 건입니다."),
-    EMPLOYEE_RESIGNED(HttpStatus.CONFLICT, "퇴사한 직원에게는 지급할 수 없습니다.");
+    EMPLOYEE_RESIGNED(HttpStatus.CONFLICT, "퇴사한 직원에게는 지급할 수 없습니다."),
+
+    LICENSE_NOT_FOUND(HttpStatus.NOT_FOUND, "라이선스를 찾을 수 없습니다."),
+    LICENSE_ALLOCATION_NOT_FOUND(HttpStatus.NOT_FOUND, "라이선스 배정 이력을 찾을 수 없습니다."),
+    // 라이선스 유형은 바뀌지 않는 조건이라 현재 상태와 무관하게 잘못된 요청 → 400
+    LICENSE_TARGET_MISMATCH(HttpStatus.BAD_REQUEST, "라이선스 유형과 배정 대상이 맞지 않습니다."),
+    LICENSE_SEATS_EXCEEDED(HttpStatus.CONFLICT, "남은 좌석이 없습니다."),
+    LICENSE_SEATS_BELOW_USED(HttpStatus.CONFLICT, "사용 중인 좌석보다 적게 줄일 수 없습니다."),
+    LICENSE_TYPE_IN_USE(HttpStatus.CONFLICT, "사용 중인 좌석이 있으면 라이선스 유형을 바꿀 수 없습니다."),
+    LICENSE_EXPIRED(HttpStatus.CONFLICT, "만료된 라이선스는 배정할 수 없습니다."),
+    LICENSE_ALREADY_ALLOCATED(HttpStatus.CONFLICT, "이미 이 라이선스가 배정되어 있습니다."),
+    LICENSE_ALLOCATION_ALREADY_REVOKED(HttpStatus.CONFLICT, "이미 회수된 라이선스 배정입니다."),
+    ASSET_HAS_ACTIVE_LICENSES(HttpStatus.CONFLICT, "라이선스가 배정된 자산은 폐기·분실 처리할 수 없습니다. 먼저 라이선스를 회수하세요."),
+    EMPLOYEE_HAS_ACTIVE_LICENSES(HttpStatus.CONFLICT, "사용 중인 라이선스가 있는 직원은 퇴사 처리할 수 없습니다. 먼저 회수하세요.");
 
     private final HttpStatus status;
     private final String message;

@@ -9,6 +9,7 @@ import com.yeonseong.assetmanagement.assignment.repository.AssignmentRepository;
 import com.yeonseong.assetmanagement.global.dto.PageResponse;
 import com.yeonseong.assetmanagement.global.error.BusinessException;
 import com.yeonseong.assetmanagement.global.error.ErrorCode;
+import com.yeonseong.assetmanagement.license.repository.LicenseAllocationRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +30,7 @@ public class AssetService {
     private final AssetRepository assetRepository;
     private final AssignmentRepository assignmentRepository;
     private final AssetExcelWriter assetExcelWriter;
+    private final LicenseAllocationRepository licenseAllocationRepository;
 
     @Transactional
     public AssetResponse create(AssetCreateRequest request) {
@@ -93,6 +95,11 @@ public class AssetService {
         }
         Asset asset = findById(id);
         validateTransition(asset.getStatus(), request.status());
+        // 없는 장비가 좌석을 계속 차지하지 않게, 폐기·분실 전에 라이선스를 회수하게 한다.
+        if ((request.status() == AssetStatus.DISPOSED || request.status() == AssetStatus.LOST)
+                && licenseAllocationRepository.existsByAssetIdAndRevokedAtIsNull(id)) {
+            throw new BusinessException(ErrorCode.ASSET_HAS_ACTIVE_LICENSES);
+        }
         asset.changeStatus(request.status());
         return AssetResponse.from(asset);
     }
@@ -101,7 +108,8 @@ public class AssetService {
     public void delete(Long id) {
         Asset asset = findById(id);
         // 회수가 끝난 이력도 "과거에 누가 썼는가"의 기록이므로 한 건이라도 있으면 삭제하지 않는다.
-        if (asset.getStatus() != AssetStatus.IN_STOCK || assignmentRepository.existsByAssetId(id)) {
+        if (asset.getStatus() != AssetStatus.IN_STOCK || assignmentRepository.existsByAssetId(id)
+                || licenseAllocationRepository.existsByAssetId(id)) {
             throw new BusinessException(ErrorCode.ASSET_HAS_HISTORY);
         }
         assetRepository.delete(asset);

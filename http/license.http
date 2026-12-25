@@ -1,0 +1,391 @@
+### 라이선스 등록·배정·회수 확인용 요청
+### auth.http 0·3번(관리자 로그인)과 department.http 1번을 먼저 보낸다. 부서 id는 1로 가정한다.
+### 처음부터 다시 하려면 0번의 자산번호·사번·이메일과 로그인 아이디를 새 값으로 바꾼다(중복이면 409).
+
+### ── 준비 ───────────────────────────────────────────────────────
+
+### 0-1. 첫 번째 직원 등록 → 201
+POST http://localhost:8080/api/v1/employees
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "empNo": "E2026401",
+  "name": "한좌석",
+  "email": "han@example.com",
+  "departmentId": 1
+}
+
+> {% if (response.status === 201) client.global.set("licEmployeeId", response.body.id); %}
+
+### 0-2. 두 번째 직원 등록 → 201
+POST http://localhost:8080/api/v1/employees
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "empNo": "E2026402",
+  "name": "두좌석",
+  "email": "doo@example.com",
+  "departmentId": 1
+}
+
+> {% if (response.status === 201) client.global.set("licEmployeeId2", response.body.id); %}
+
+### 0-3. 자산 등록 → 201
+POST http://localhost:8080/api/v1/assets
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "assetTag": "HW-LIC-01",
+  "category": "LAPTOP",
+  "modelName": "gram 16"
+}
+
+> {% if (response.status === 201) client.global.set("licAssetId", response.body.id); %}
+
+### 0-4. 첫 번째 직원의 로그인 계정 등록 → 201
+POST http://localhost:8080/api/v1/user-accounts
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "han.user",
+  "password": "test-pass1!",
+  "role": "USER",
+  "employeeId": {{licEmployeeId}}
+}
+
+### ── 등록 ───────────────────────────────────────────────────────
+
+### 1. 사용자 단위 라이선스 등록(좌석 1개, 10일 뒤 만료) → 201, licenseKey는 ****7890
+< {%
+    // 오늘부터 10일 뒤 날짜를 만든다. 언제 실행해도 만료 임박 조회에 나오게 하기 위해서다.
+    request.variables.set("soon", new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10));
+%}
+POST http://localhost:8080/api/v1/licenses
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "name": "Microsoft 365",
+  "vendor": "Microsoft",
+  "licenseType": "PER_USER",
+  "totalSeats": 1,
+  "expiresAt": "{{soon}}",
+  "cost": 150000,
+  "licenseKey": "ABCDE-12345-67890"
+}
+
+> {% if (response.status === 201) client.global.set("userLicenseId", response.body.id); %}
+
+### 2. 장비 단위 라이선스 등록(영구) → 201
+POST http://localhost:8080/api/v1/licenses
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "name": "한컴오피스",
+  "vendor": "한글과컴퓨터",
+  "licenseType": "PER_DEVICE",
+  "totalSeats": 5
+}
+
+> {% if (response.status === 201) client.global.set("deviceLicenseId", response.body.id); %}
+
+### 3. 만료된 라이선스 등록 → 201 (지난 기록도 남길 수 있다)
+POST http://localhost:8080/api/v1/licenses
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "name": "만료된 백신",
+  "licenseType": "PER_USER",
+  "totalSeats": 10,
+  "expiresAt": "2025-12-31"
+}
+
+> {% if (response.status === 201) client.global.set("expiredLicenseId", response.body.id); %}
+
+### 4. 좌석 0개, 이름 누락 → 400 INVALID_INPUT
+POST http://localhost:8080/api/v1/licenses
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "licenseType": "PER_USER",
+  "totalSeats": 0
+}
+
+### ── 배정 ───────────────────────────────────────────────────────
+
+### 5. 직원에게 배정 → 201
+POST http://localhost:8080/api/v1/licenses/{{userLicenseId}}/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "employeeId": {{licEmployeeId}}
+}
+
+> {% if (response.status === 201) client.global.set("userAllocationId", response.body.id); %}
+
+### 6. 같은 직원에게 또 배정 → 409 LICENSE_ALREADY_ALLOCATED
+POST http://localhost:8080/api/v1/licenses/{{userLicenseId}}/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "employeeId": {{licEmployeeId}}
+}
+
+### 7. 좌석 초과 → 409 LICENSE_SEATS_EXCEEDED
+POST http://localhost:8080/api/v1/licenses/{{userLicenseId}}/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "employeeId": {{licEmployeeId2}}
+}
+
+### 8. 사용자 단위 라이선스를 자산에 배정 → 400 LICENSE_TARGET_MISMATCH
+POST http://localhost:8080/api/v1/licenses/{{userLicenseId}}/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "assetId": {{licAssetId}}
+}
+
+### 9. 만료된 라이선스 배정 → 409 LICENSE_EXPIRED
+POST http://localhost:8080/api/v1/licenses/{{expiredLicenseId}}/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "employeeId": {{licEmployeeId}}
+}
+
+### 10. 장비에 배정 → 201
+POST http://localhost:8080/api/v1/licenses/{{deviceLicenseId}}/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "assetId": {{licAssetId}}
+}
+
+> {% if (response.status === 201) client.global.set("deviceAllocationId", response.body.id); %}
+
+### 11. 없는 라이선스 → 404 LICENSE_NOT_FOUND
+POST http://localhost:8080/api/v1/licenses/999999/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "employeeId": {{licEmployeeId}}
+}
+
+### ── 조회 ───────────────────────────────────────────────────────
+
+### 12. 상세 → 200, usedSeats 1, availableSeats 0, activeAllocations에 한좌석
+GET http://localhost:8080/api/v1/licenses/{{userLicenseId}}
+
+### 13. 목록 → 200, 라이선스마다 좌석 사용 현황
+GET http://localhost:8080/api/v1/licenses
+
+### 14. 30일 안에 만료 → 200, Microsoft 365만 (만료됨·영구는 제외)
+GET http://localhost:8080/api/v1/licenses/expiring?days=30
+
+### 15. 잘못된 days → 400 INVALID_INPUT
+GET http://localhost:8080/api/v1/licenses/expiring?days=-1
+
+### ── 수정 ───────────────────────────────────────────────────────
+
+### 16. 좌석을 2개로 늘림 → 200 (licenseKey는 생략하면 유지, 다른 칸은 생략하면 빈 값이 된다)
+< {%
+    // 오늘부터 10일 뒤 날짜를 만든다. 언제 실행해도 만료 임박 조회에 나오게 하기 위해서다.
+    request.variables.set("soon", new Date(Date.now() + 10 * 86400000).toISOString().slice(0, 10));
+%}
+PUT http://localhost:8080/api/v1/licenses/{{userLicenseId}}
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "name": "Microsoft 365",
+  "vendor": "Microsoft",
+  "licenseType": "PER_USER",
+  "totalSeats": 2,
+  "expiresAt": "{{soon}}",
+  "cost": 300000
+}
+
+### 17. 늘어난 좌석에 배정 → 201
+POST http://localhost:8080/api/v1/licenses/{{userLicenseId}}/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "employeeId": {{licEmployeeId2}}
+}
+
+> {% if (response.status === 201) client.global.set("userAllocationId2", response.body.id); %}
+
+### 18. 사용 중(2개)보다 줄임 → 409 LICENSE_SEATS_BELOW_USED
+PUT http://localhost:8080/api/v1/licenses/{{userLicenseId}}
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "name": "Microsoft 365",
+  "licenseType": "PER_USER",
+  "totalSeats": 1
+}
+
+### 19. 사용 중인데 유형 변경 → 409 LICENSE_TYPE_IN_USE
+PUT http://localhost:8080/api/v1/licenses/{{userLicenseId}}
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "name": "Microsoft 365",
+  "licenseType": "PER_DEVICE",
+  "totalSeats": 2
+}
+
+### ── 퇴사·폐기 제한과 회수 ──────────────────────────────────────
+
+### 20. 라이선스를 쓰는 직원 퇴사 → 409 EMPLOYEE_HAS_ACTIVE_LICENSES
+PATCH http://localhost:8080/api/v1/employees/{{licEmployeeId2}}/resign
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 21. 라이선스가 배정된 자산 폐기 → 409 ASSET_HAS_ACTIVE_LICENSES
+PATCH http://localhost:8080/api/v1/assets/{{licAssetId}}/status
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "status": "DISPOSED"
+}
+
+### 22. 직원 라이선스 회수 → 200, revokedAt 기록
+PATCH http://localhost:8080/api/v1/license-allocations/{{userAllocationId2}}/revoke
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 23. 이미 회수한 배정 → 409 LICENSE_ALLOCATION_ALREADY_REVOKED
+PATCH http://localhost:8080/api/v1/license-allocations/{{userAllocationId2}}/revoke
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 24. 없는 배정 회수 → 404 LICENSE_ALLOCATION_NOT_FOUND
+PATCH http://localhost:8080/api/v1/license-allocations/999999/revoke
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 25. 회수 후 퇴사 → 200
+PATCH http://localhost:8080/api/v1/employees/{{licEmployeeId2}}/resign
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 26. 장비 라이선스 회수 → 200
+PATCH http://localhost:8080/api/v1/license-allocations/{{deviceAllocationId}}/revoke
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 27. 배정 이력이 있는 자산 삭제 → 409 ASSET_HAS_HISTORY
+DELETE http://localhost:8080/api/v1/assets/{{licAssetId}}
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 28. 회수 후 폐기 → 200
+PATCH http://localhost:8080/api/v1/assets/{{licAssetId}}/status
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "status": "DISPOSED"
+}
+
+### 29. 폐기된 자산에 배정 → 409 ASSET_NOT_AVAILABLE
+POST http://localhost:8080/api/v1/licenses/{{deviceLicenseId}}/allocations
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "assetId": {{licAssetId}}
+}
+
+### ── 일반 사용자 ────────────────────────────────────────────────
+
+### 30. 로그아웃 → 204
+POST http://localhost:8080/api/v1/auth/logout
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 31. 새 CSRF 토큰 받기 → 401
+GET http://localhost:8080/api/v1/auth/me
+
+> {%
+    // 응답 쿠키의 XSRF-TOKEN 값을 변수에 담는다. 비어 있는 값(삭제용 쿠키)은 건너뛴다.
+    var cookies = response.headers.valuesOf("Set-Cookie");
+    for (var i = 0; i < cookies.length; i++) {
+        var match = /^XSRF-TOKEN=([^;]+)/.exec(cookies[i]);
+        if (match) client.global.set("csrfToken", match[1]);
+    }
+%}
+
+### 32. 한좌석으로 로그인 → 200
+POST http://localhost:8080/api/v1/auth/login
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "han.user",
+  "password": "test-pass1!"
+}
+
+> {%
+    // 응답 쿠키의 XSRF-TOKEN 값을 변수에 담는다. 비어 있는 값(삭제용 쿠키)은 건너뛴다.
+    var cookies = response.headers.valuesOf("Set-Cookie");
+    for (var i = 0; i < cookies.length; i++) {
+        var match = /^XSRF-TOKEN=([^;]+)/.exec(cookies[i]);
+        if (match) client.global.set("csrfToken", match[1]);
+    }
+%}
+
+### 33. 내 라이선스 → 200, Microsoft 365 한 건 (비용·키 없음)
+GET http://localhost:8080/api/v1/me/licenses
+
+### 34. 라이선스 목록 → 403 ACCESS_DENIED
+GET http://localhost:8080/api/v1/licenses
+
+### 35. 로그아웃 → 204
+POST http://localhost:8080/api/v1/auth/logout
+X-XSRF-TOKEN: {{csrfToken}}
+
+### 36. 새 CSRF 토큰 받기 → 401
+GET http://localhost:8080/api/v1/auth/me
+
+> {%
+    // 응답 쿠키의 XSRF-TOKEN 값을 변수에 담는다. 비어 있는 값(삭제용 쿠키)은 건너뛴다.
+    var cookies = response.headers.valuesOf("Set-Cookie");
+    for (var i = 0; i < cookies.length; i++) {
+        var match = /^XSRF-TOKEN=([^;]+)/.exec(cookies[i]);
+        if (match) client.global.set("csrfToken", match[1]);
+    }
+%}
+
+### 37. 관리자로 다시 로그인 → 200
+POST http://localhost:8080/api/v1/auth/login
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "{{adminLoginId}}",
+  "password": "{{adminPassword}}"
+}
+
+> {%
+    // 응답 쿠키의 XSRF-TOKEN 값을 변수에 담는다. 비어 있는 값(삭제용 쿠키)은 건너뛴다.
+    var cookies = response.headers.valuesOf("Set-Cookie");
+    for (var i = 0; i < cookies.length; i++) {
+        var match = /^XSRF-TOKEN=([^;]+)/.exec(cookies[i]);
+        if (match) client.global.set("csrfToken", match[1]);
+    }
+%}
+

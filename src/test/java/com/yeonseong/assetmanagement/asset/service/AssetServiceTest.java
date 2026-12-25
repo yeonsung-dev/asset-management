@@ -11,6 +11,7 @@ import com.yeonseong.assetmanagement.department.domain.Department;
 import com.yeonseong.assetmanagement.employee.domain.Employee;
 import com.yeonseong.assetmanagement.global.error.BusinessException;
 import com.yeonseong.assetmanagement.global.error.ErrorCode;
+import com.yeonseong.assetmanagement.license.repository.LicenseAllocationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -45,6 +46,9 @@ class AssetServiceTest {
 
     @Mock
     private AssetExcelWriter assetExcelWriter;
+
+    @Mock
+    private LicenseAllocationRepository licenseAllocationRepository;
 
     private AssetCreateRequest createRequest(String assetTag, String serialNo) {
         return new AssetCreateRequest(
@@ -167,6 +171,35 @@ class AssetServiceTest {
                 .extracting(e -> ((BusinessException) e).getErrorCode())
                 .isEqualTo(ErrorCode.INVALID_STATUS_TRANSITION);
         assertThat(asset.getStatus()).isEqualTo(AssetStatus.IN_USE);
+    }
+
+    @Test
+    @DisplayName("라이선스가 배정된 자산은 폐기·분실 불가, 수리는 가능")
+    void changeStatus_hasActiveLicenses() {
+        Asset asset = createRequest("HW-001", null).toEntity();
+        given(assetRepository.findById(1L)).willReturn(Optional.of(asset));
+        given(licenseAllocationRepository.existsByAssetIdAndRevokedAtIsNull(1L)).willReturn(true);
+
+        for (AssetStatus target : new AssetStatus[]{AssetStatus.DISPOSED, AssetStatus.LOST}) {
+            assertThatThrownBy(() -> assetService.changeStatus(1L, new AssetStatusChangeRequest(target)))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting(e -> ((BusinessException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.ASSET_HAS_ACTIVE_LICENSES);
+        }
+        assertThat(assetService.changeStatus(1L, new AssetStatusChangeRequest(AssetStatus.REPAIR)).status())
+                .isEqualTo(AssetStatus.REPAIR);
+    }
+
+    @Test
+    @DisplayName("라이선스 배정 이력만 있어도 삭제 시 ASSET_HAS_HISTORY 예외")
+    void delete_hasLicenseHistory() {
+        given(assetRepository.findById(1L)).willReturn(Optional.of(createRequest("HW-001", null).toEntity()));
+        given(licenseAllocationRepository.existsByAssetId(1L)).willReturn(true);
+
+        assertThatThrownBy(() -> assetService.delete(1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.ASSET_HAS_HISTORY);
     }
 
     @Test

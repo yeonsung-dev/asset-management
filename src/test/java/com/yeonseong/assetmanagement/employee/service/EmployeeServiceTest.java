@@ -13,6 +13,7 @@ import com.yeonseong.assetmanagement.employee.dto.EmployeeResponse;
 import com.yeonseong.assetmanagement.employee.repository.EmployeeRepository;
 import com.yeonseong.assetmanagement.global.error.BusinessException;
 import com.yeonseong.assetmanagement.global.error.ErrorCode;
+import com.yeonseong.assetmanagement.license.repository.LicenseAllocationRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,6 +47,9 @@ class EmployeeServiceTest {
 
     @Mock
     private UserAccountRepository userAccountRepository;
+
+    @Mock
+    private LicenseAllocationRepository licenseAllocationRepository;
 
     private final Department department = Department.builder().code("IT01").name("IT운영팀").build();
 
@@ -157,6 +161,20 @@ class EmployeeServiceTest {
                 .isEqualTo(ErrorCode.EMPLOYEE_HAS_ACTIVE_ASSETS);
         assertThat(employee.isResigned()).isFalse();
         verify(userAccountRepository, never()).findByEmployeeId(any());
+    }
+
+    @Test
+    @DisplayName("사용 중인 라이선스가 있으면 퇴사 처리 시 EMPLOYEE_HAS_ACTIVE_LICENSES 예외")
+    void resign_hasActiveLicenses() {
+        Employee employee = employee();
+        given(employeeRepository.findById(1L)).willReturn(Optional.of(employee));
+        given(licenseAllocationRepository.existsByEmployeeIdAndRevokedAtIsNull(1L)).willReturn(true);
+
+        assertThatThrownBy(() -> employeeService.resign(1L))
+                .isInstanceOf(BusinessException.class)
+                .extracting(e -> ((BusinessException) e).getErrorCode())
+                .isEqualTo(ErrorCode.EMPLOYEE_HAS_ACTIVE_LICENSES);
+        assertThat(employee.isResigned()).isFalse();
     }
 
     @Test
