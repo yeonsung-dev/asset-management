@@ -9,6 +9,7 @@ import com.yeonseong.assetmanagement.auth.domain.Role;
 import com.yeonseong.assetmanagement.auth.domain.UserAccount;
 import com.yeonseong.assetmanagement.auth.repository.UserAccountRepository;
 import com.yeonseong.assetmanagement.auth.service.AuthService;
+import com.yeonseong.assetmanagement.auth.service.LoginAttemptLimiter;
 import com.yeonseong.assetmanagement.auth.service.LoginUserDetailsService;
 import com.yeonseong.assetmanagement.global.error.SecurityErrorHandler;
 import jakarta.servlet.http.Cookie;
@@ -38,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 // 보안 필터를 실제로 통과시켜 로그인·권한·CSRF 규칙을 확인한다. DB만 가짜로 둔다.
 @WebMvcTest({AuthController.class, AssetController.class, MyAssetController.class})
-@Import({SecurityConfig.class, SecurityErrorHandler.class, AuthService.class, LoginUserDetailsService.class})
+@Import({SecurityConfig.class, SecurityErrorHandler.class, AuthService.class, LoginAttemptLimiter.class, LoginUserDetailsService.class})
 class SecurityConfigTest {
 
     private static final String LOGIN = "/api/v1/auth/login";
@@ -140,6 +141,21 @@ class SecurityConfigTest {
         mockMvc.perform(delete("/api/v1/assets/1").session(login("admin")))
                 .andExpect(status().isForbidden())
                 .andExpect(jsonPath("$.code").value("CSRF_TOKEN_INVALID"));
+    }
+
+    @Test
+    @DisplayName("5번 틀리면 맞는 비밀번호도 429 LOGIN_BLOCKED, 없는 아이디도 똑같이 막음")
+    void login_blocked() throws Exception {
+        givenAccount(4L, "target", Role.USER);
+
+        for (String loginId : new String[]{"target", "ghost"}) {
+            for (int i = 0; i < 5; i++) {
+                mockMvc.perform(loginRequest(loginId, "wrong")).andExpect(status().isUnauthorized());
+            }
+            mockMvc.perform(loginRequest(loginId, "password1!"))
+                    .andExpect(status().isTooManyRequests())
+                    .andExpect(jsonPath("$.code").value("LOGIN_BLOCKED"));
+        }
     }
 
     @Test

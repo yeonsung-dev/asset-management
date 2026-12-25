@@ -94,7 +94,7 @@ com.yeonseong.assetmanagement
 - 요청 DTO에 Bean Validation(`@NotBlank`, `@Size` 등)과 한국어 메시지를 단다. 컨트롤러 파라미터엔 `@Valid`.
 - 빈 문자열로 들어온 선택 값(예: serialNo)은 null로 정리해서 저장한다.
 - 모든 API는 `/api/v1` 아래. 날짜·시각은 ISO-8601.
-- 상태 코드: 조회·수정 200, 등록 201 + `Location` 헤더, 삭제 204, 검증 실패 400, 미로그인 401, 권한 없음 403, 없음 404, 비즈니스 규칙 위반 409.
+- 상태 코드: 조회·수정 200, 등록 201 + `Location` 헤더, 삭제 204, 검증 실패 400, 미로그인 401, 권한 없음 403, 없음 404, 비즈니스 규칙 위반 409, 로그인 시도 초과 429.
 - 목록은 `?page=0&size=20&sort=createdAt,desc`, 응답에 `content`, `page`, `size`, `totalElements`, `totalPages`.
 - 에러 응답은 한 형식으로 통일한다.
 

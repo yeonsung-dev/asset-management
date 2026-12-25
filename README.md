@@ -191,7 +191,7 @@ erDiagram
 | POST /assets/{id}/assignments | 지급 | 201, 사용 중·재고 아님·퇴사 직원 409 |
 | PATCH /assignments/{id}/return | 회수 | 200, 이미 회수했으면 409 |
 | GET /assets/{id}/assignments, GET /employees/{id}/assignments | 지급 이력. `?active=true`면 사용 중만 | 200, 없으면 404 |
-| POST /auth/login, POST /auth/logout, GET /auth/me | 로그인, 로그아웃, 내 정보 | 200·204, 로그인 실패 401 |
+| POST /auth/login, POST /auth/logout, GET /auth/me | 로그인, 로그아웃, 내 정보 | 200·204, 로그인 실패 401, 5번 연속 실패 시 10분간 429 |
 | POST /user-accounts | 계정 등록 | 201, 아이디 중복·이미 계정 있는 직원 409 |
 | GET /assets/import/template | 엑셀 업로드 양식 | 200 xlsx |
 | POST /assets/import | 엑셀 업로드. 자산번호 기준 등록·수정, `?dryRun=true`면 검사만 | 200, 한 행이라도 틀리면 전체 취소 후 400 + 행별 사유 |

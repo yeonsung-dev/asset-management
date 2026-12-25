@@ -58,6 +58,7 @@ prod logs backup --tail 20        # 백업 결과
 |---|---|
 | `로그인 실패: loginId=..., 이유=BadCredentialsException` | 아이디나 비밀번호가 틀림. 짧은 시간에 반복되면 침입 시도를 의심 |
 | `로그인 실패: ... 이유=DisabledException` | 잠긴 계정 |
+| `로그인 차단: ... 이유=시도 횟수 초과` | 같은 아이디로 5번 연속 실패해 10분간 막힘. 본인이 아니면 침입 시도를 의심 |
 | `DB 제약 위반: ...` | 중복이나 연결된 데이터 문제. 응답은 409 |
 | `동시 수정 충돌: ...` | 같은 자산을 동시에 바꿈. 응답은 409 |
 
@@ -110,6 +111,14 @@ prod exec mysql sh -c 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u "$MYSQL_USER" --defa
 | 계정 잠금 | `UPDATE user_account SET enabled = 0 WHERE login_id = '아이디';` 로그인 중이어도 다음 요청부터 막힌다 |
 | 잠금 해제 | `UPDATE user_account SET enabled = 1 WHERE login_id = '아이디';` |
 | 권한 확인 | `SELECT login_id, role, enabled FROM user_account ORDER BY role;` 분기에 한 번 불필요한 관리자를 정리 |
+
+### 로그인 시도 제한
+
+같은 아이디로 5번 연속 틀리면 10분 동안 맞는 비밀번호로도 로그인할 수 없다. 이미 로그인한 사람은 영향이 없다.
+
+- 본인이 실수했으면 10분 기다리게 한다. 급하면 `prod restart app`으로 풀 수 있지만 **모두 로그아웃된다.**
+- 계정 잠금(`enabled = 0`)과는 다르다. DB에는 표시되지 않고 앱 로그에만 남는다.
+- 아이디를 아는 사람이 일부러 틀려 막을 수 있다. 관리자 아이디를 `admin`처럼 짐작하기 쉬운 이름으로 짓지 않는다.
 
 ### 비밀번호 재설정
 

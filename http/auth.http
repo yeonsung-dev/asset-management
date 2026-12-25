@@ -67,4 +67,14 @@ Content-Type: application/json
   "name": "토큰 없음"
 }
 
+### 6. 없는 아이디로 로그인 → 401 LOGIN_FAILED (연속으로 보내면 6번째부터 429 LOGIN_BLOCKED)
+POST http://localhost:8080/api/v1/auth/login
+X-XSRF-TOKEN: {{csrfToken}}
+Content-Type: application/json
+
+{
+  "loginId": "block-test",
+  "password": "wrong-password"
+}
+
 ### 로그아웃은 user-account.http에서 확인한다. 여기까지 보내면 관리자로 로그인된 상태다.
