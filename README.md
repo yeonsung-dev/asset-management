@@ -224,7 +224,7 @@ erDiagram
 | 6 | 운영: 서버 배포, 운영 프로필(`ddl-auto: validate`), DB 자동 백업·복구 테스트, 로그 확인, 계정 관리 절차 | 🔧 진행 중 (로컬 운영 구성·백업·복구 완료, 서버 배포·HTTPS 남음) |
 | 화면 | 관리자용 CRUD 화면, 일반 사용자용 내 정보 화면 | ✅ 완료 |
 
-단계별 상세 기록은 `docs/progress/`에 있습니다.
+단계별 상세 기록은 `docs/progress/`에 있습니다. 전체를 공부용으로 정리한 자료는 [`docs/study/`](docs/study/README.md)에 있습니다.
 
 ## 트러블슈팅
 
